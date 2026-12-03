@@ -133,7 +133,10 @@ const i18n = {
         rfNewReport: "إبلاغ جديد",
         rfRefNo: "رقم البلاغ",
         tabManagers: "المديرون والإيميلات",
-        tabReports: "البلاغات"
+        tabReports: "البلاغات",
+        tabStats: "الإحصائيات",
+        rfEmpId: "الرقم الوظيفي",
+        rfPhEmpId: "مثال: 12345"
     },
     en: {
         companyName: "Cairo Oil Refining Company",
@@ -264,6 +267,9 @@ const i18n = {
         rfNewReport: "New report",
         rfRefNo: "Report No.",
         tabManagers: "Managers & Email",
-        tabReports: "Reports"
+        tabReports: "Reports",
+        tabStats: "Statistics",
+        rfEmpId: "Employee ID",
+        rfPhEmpId: "e.g. 12345"
     }
 };

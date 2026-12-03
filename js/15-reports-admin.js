@@ -18,6 +18,7 @@ function ensureReportsListener() {
             .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
         if (!state.isAdmin) return;
         renderAdminReports();
+        renderAdminStats();
         if (state.openReportId) {
             if (state.reports.some(r => r.id === state.openReportId)) renderReportDetail();
             else closeModal('report-detail-modal');
@@ -120,6 +121,7 @@ function buildReportDoc(r) {
     const t = REPORT_TYPES[r.type] || REPORT_TYPES.observation;
     const img = safeImgSrc(r.photo);
     const mgrs = managersForLocation(r.location);
+    const mgrNames = mgrs.map(m => m.name).join('، ');
     const text = s => esc(s || '—');
     const logo = esc(state.companyLogo);
 
@@ -133,12 +135,14 @@ function buildReportDoc(r) {
 
     <table class="pd-table">
         <tr><th>الاسم</th><td>${text(r.name)}</td><th>الوظيفة</th><td>${text(r.job)}</td></tr>
-        <tr><th>${isObs ? 'رقم الهاتف' : 'الموقع'}</th><td dir="${isObs ? 'ltr' : 'rtl'}" style="text-align:right">${text(isObs ? r.phone : r.location)}</td>
-            <th>${isObs ? 'الموقع' : 'تاريخ الحدث'}</th><td>${text(isObs ? r.location : r.date)}</td></tr>
-        <tr><th>${isObs ? 'تاريخ الملاحظة' : 'تاريخ التسجيل'}</th><td>${text(isObs ? r.date : fmtDateTime(r.createdAt))}</td>
-            <th>${isObs ? 'تاريخ التسجيل' : 'مدير الموقع'}</th><td>${isObs ? esc(fmtDateTime(r.createdAt)) : text(mgrs.map(m => m.name).join('، '))}</td></tr>
+        <tr><th>الرقم الوظيفي</th><td dir="ltr" style="text-align:right">${text(r.employeeId)}</td>
+            ${isObs ? `<th>رقم الهاتف</th><td dir="ltr" style="text-align:right">${text(r.phone)}</td>`
+                    : `<th>تاريخ الحدث</th><td>${text(r.date)}</td>`}</tr>
+        <tr><th>الموقع</th><td>${text(r.location)}</td>
+            ${isObs ? `<th>تاريخ الملاحظة</th><td>${text(r.date)}</td>` : `<th>مدير الموقع</th><td>${text(mgrNames)}</td>`}</tr>
+        <tr><th>تاريخ التسجيل</th><td${isObs ? '' : ' colspan="3"'}>${esc(fmtDateTime(r.createdAt))}</td>
+            ${isObs ? `<th>مدير الموقع</th><td>${text(mgrNames)}</td>` : ''}</tr>
         <tr><th>${isObs ? 'الملاحظة' : 'تصنيف الخطر'}</th><td colspan="3">${pdChecks('classification', r.classification)}</td></tr>
-        ${isObs ? `<tr><th>مدير الموقع</th><td colspan="3">${text(mgrs.map(m => m.name).join('، '))}</td></tr>` : ''}
     </table>
 
     <div class="pd-sec">${isObs ? 'وصف الملاحظة' : 'الوصف'}</div>
@@ -236,14 +240,4 @@ window.deleteOpenReport = function() {
     closeReportDetail();
     renderAdminReports();
     showToast('تم حذف البلاغ', 'info');
-};
-
-window.copyReportLink = async function() {
-    const r = getOpenReport();
-    if (!r || !state.isAdmin) return;
-    await ensureReportViewLink(r);
-    const url = reportViewUrl(r);
-    if (!url) { showToast('الرابط يحتاج الموقع يكون منشور على استضافة (مش مفتوح من ملف على الجهاز)', 'error'); return; }
-    try { await navigator.clipboard.writeText(url); showToast('تم نسخ رابط البلاغ ✔', 'success'); }
-    catch (_) { window.prompt('انسخ رابط البلاغ:', url); }
 };

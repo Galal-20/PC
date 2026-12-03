@@ -31,7 +31,7 @@ function saveLocalCache() {
     safeLocalSet('corc_hse_folders', JSON.stringify(state.folders));
     safeLocalSet('corc_hse_files', JSON.stringify(state.files.map(f => {
         const c = { ...f };
-        delete c.dataUrl; delete c.objectUrl; delete c.fileBlob; delete c._pending; delete c._loading;
+        delete c.dataUrl; delete c.objectUrl; delete c.fileBlob; delete c._pending;
         return c;
     })));
     safeLocalSet('corc_hse_news', JSON.stringify(state.news));
@@ -306,15 +306,18 @@ async function syncFileToCloud(file) {
     if (typeof file.content === 'string') meta.content = file.content;
     const data = file.dataUrl;
     if (typeof data === 'string' && data.length > 0) {
-        // دايماً في chunks (حتى الملف الصغير) عشان مستند hse_files يفضل خفيف
-        // والـ listener اللحظي ما يحمّلش محتوى كل الملفات مع فتح الصفحة
-        const n = Math.ceil(data.length / FILE_CHUNK_SIZE);
-        meta.chunks = n;
-        const results = await Promise.all(Array.from({ length: n }, (_, i) =>
-            cloudSet('hse_filechunks', `${file.id}__${i}`, {
-                fileId: file.id, index: i, data: data.slice(i * FILE_CHUNK_SIZE, (i + 1) * FILE_CHUNK_SIZE)
-            })));
-        if (results.some(r => !r)) return false;
+        if (data.length <= FILE_CHUNK_SIZE) {
+            meta.dataUrl = data;
+        } else {
+            const n = Math.ceil(data.length / FILE_CHUNK_SIZE);
+            meta.chunks = n;
+            for (let i = 0; i < n; i++) {
+                const ok = await cloudSet('hse_filechunks', `${file.id}__${i}`, {
+                    fileId: file.id, index: i, data: data.slice(i * FILE_CHUNK_SIZE, (i + 1) * FILE_CHUNK_SIZE)
+                });
+                if (!ok) return false;
+            }
+        }
     }
     const ok = await cloudSet('hse_files', file.id, meta);
     if (ok) {
@@ -348,13 +351,13 @@ async function ensureFileData(file) {
     if (!snap.exists()) throw new Error('file not found in cloud');
     const m = snap.data();
     if (m.dataUrl) { file.dataUrl = m.dataUrl; return; }
-    // جلب كل الأجزاء بالتوازي بدل واحد ورا التاني
-    const parts = await Promise.all(Array.from({ length: m.chunks || 0 }, (_, i) =>
-        getDoc(doc(db, ...CLOUD_BASE(), 'hse_filechunks', `${file.id}__${i}`)).then(d => {
-            if (!d.exists()) throw new Error('missing chunk ' + i);
-            return d.data().data;
-        })));
-    file.dataUrl = parts.join('');
+    let out = '';
+    for (let i = 0; i < (m.chunks || 0); i++) {
+        const d = await getDoc(doc(db, ...CLOUD_BASE(), 'hse_filechunks', `${file.id}__${i}`));
+        if (!d.exists()) throw new Error('missing chunk ' + i);
+        out += d.data().data;
+    }
+    file.dataUrl = out;
 }
 
 function dataUrlToBlob(du) {
@@ -368,18 +371,12 @@ function dataUrlToBlob(du) {
 
 async function prepareFileForViewer(file) {
     if (file.objectUrl || file.content) return;
-    // لو المستخدم فتح نفس الملف مرتين بسرعة ما نحمّلوش مرتين
-    if (!file._loading) {
-        file._loading = (async () => {
-            await ensureFileData(file);
-            if (file.dataUrl) {
-                const blob = dataUrlToBlob(file.dataUrl);
-                file.fileBlob = blob;
-                file.objectUrl = URL.createObjectURL(blob);
-            }
-        })().finally(() => { file._loading = null; });
+    await ensureFileData(file);
+    if (file.dataUrl) {
+        const blob = dataUrlToBlob(file.dataUrl);
+        file.fileBlob = blob;
+        file.objectUrl = URL.createObjectURL(blob);
     }
-    await file._loading;
 }
 
 // ضغط الصور قبل الرفع حتى لا تتخطى حد 1MB للمستند
