@@ -180,7 +180,8 @@ window.testEmailSettings = async function() {
     const r = await emailJsSend(cfg, {
         to_email: to, to_name: 'اختبار', from_name: cfg.senderName || 'CORC HSE',
         subject: 'رسالة تجريبية — بوابة السلامة CORC',
-        message: 'هذه رسالة تجريبية للتأكد من إعدادات الإرسال التلقائي لبلاغات السلامة.'
+        message: 'هذه رسالة تجريبية للتأكد من إعدادات الإرسال التلقائي لبلاغات السلامة.',
+        message_html: '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;text-align:right">هذه رسالة تجريبية للتأكد من إعدادات الإرسال التلقائي لبلاغات السلامة.</div>'
     });
     btn.disabled = false;
     showToast(r.ok ? 'تم إرسال الرسالة التجريبية بنجاح ✔' : '❌ فشل الإرسال: ' + (r.error || 'تحقق من البيانات'), r.ok ? 'success' : 'error');

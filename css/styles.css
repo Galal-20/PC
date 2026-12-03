@@ -111,12 +111,3 @@ select.rf-input { appearance:none; -webkit-appearance:none; cursor:pointer; }
     #print-root { display:block !important; }
     .print-doc { font-size:12px; }
 }
-
-/* ===================== Report accordion ===================== */
-.rf-collapse { display:grid; grid-template-rows:0fr; transition:grid-template-rows .4s ease; }
-.rf-collapse.open { grid-template-rows:1fr; }
-.rf-collapse > div { overflow:hidden; min-height:0; visibility:hidden; transition:visibility 0s linear .4s; }
-.rf-collapse.open > div { visibility:visible; transition-delay:0s; }
-.rf-chev { transition:transform .3s; font-size:.7rem; opacity:.85; }
-.rf-chev.open { transform:rotate(180deg); }
-@media (prefers-reduced-motion: reduce) { .rf-collapse, .rf-chev { transition:none; } }

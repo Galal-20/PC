@@ -76,13 +76,22 @@ window.openFileViewer = async function(fileId) {
     document.getElementById('viewer-file-icon').innerHTML = `<i class="fa-solid ${style.icon}"></i>`;
 
     const dlBtn = document.getElementById('viewer-download-btn');
+    // الزرار يفضل معطّل لحد ما الملف الحقيقي يوصل (كان بيحمّل ملف فاضي بنفس الاسم أثناء التحميل)
+    const setDownloadReady = (href) => {
+        dlBtn.href = href;
+        dlBtn.download = file.name;
+        dlBtn.classList.remove('opacity-50', 'pointer-events-none');
+    };
+    const setDownloadBusy = () => {
+        dlBtn.removeAttribute('href');
+        dlBtn.classList.add('opacity-50', 'pointer-events-none');
+    };
     if (file.objectUrl) {
-        dlBtn.href = file.objectUrl;
-        dlBtn.download = file.name;
+        setDownloadReady(file.objectUrl);
+    } else if (file.content) {
+        setDownloadReady(URL.createObjectURL(new Blob([file.content], { type: 'text/plain;charset=utf-8' })));
     } else {
-        const blob = new Blob([file.content || ''], { type: 'text/plain;charset=utf-8' });
-        dlBtn.href = URL.createObjectURL(blob);
-        dlBtn.download = file.name;
+        setDownloadBusy();
     }
 
     const area = document.getElementById('viewer-content-area');
@@ -96,10 +105,7 @@ window.openFileViewer = async function(fileId) {
         area.innerHTML = `<div class="text-center p-6"><p class="text-sm font-bold text-red-600">تعذر تحميل محتوى الملف من Firebase</p></div>`;
         return;
     }
-    if (file.objectUrl) {
-        dlBtn.href = file.objectUrl;
-        dlBtn.download = file.name;
-    }
+    if (file.objectUrl) setDownloadReady(file.objectUrl);
 
     const ext = file.name.split('.').pop().toLowerCase();
 
