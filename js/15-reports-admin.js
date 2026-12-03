@@ -18,6 +18,7 @@ function ensureReportsListener() {
             .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
         if (!state.isAdmin) return;
         renderAdminReports();
+        renderAdminStats();
         if (state.openReportId) {
             if (state.reports.some(r => r.id === state.openReportId)) renderReportDetail();
             else closeModal('report-detail-modal');
@@ -236,14 +237,4 @@ window.deleteOpenReport = function() {
     closeReportDetail();
     renderAdminReports();
     showToast('تم حذف البلاغ', 'info');
-};
-
-window.copyReportLink = async function() {
-    const r = getOpenReport();
-    if (!r || !state.isAdmin) return;
-    await ensureReportViewLink(r);
-    const url = reportViewUrl(r);
-    if (!url) { showToast('الرابط يحتاج الموقع يكون منشور على استضافة (مش مفتوح من ملف على الجهاز)', 'error'); return; }
-    try { await navigator.clipboard.writeText(url); showToast('تم نسخ رابط البلاغ ✔', 'success'); }
-    catch (_) { window.prompt('انسخ رابط البلاغ:', url); }
 };

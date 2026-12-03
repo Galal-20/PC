@@ -34,35 +34,6 @@ function todayLocalISO() {
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-// ---------- رابط فتح البلاغ (يُرسل في الإيميل) ----------
-function randomKey() {
-    const a = new Uint8Array(12);
-    (window.crypto || window.msCrypto).getRandomValues(a);
-    return [...a].map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-// عنوان الموقع المنشور (لا يعمل مع file:// لأن الرابط ما يتفتحش من جهاز تاني)
-function reportBaseUrl() {
-    return /^https?:$/.test(window.location.protocol) ? window.location.origin + window.location.pathname : '';
-}
-
-function reportViewUrl(r) {
-    const base = r.viewBase || reportBaseUrl();
-    if (!base || !r.viewKey) return '';
-    return `${base}#report=${encodeURIComponent(r.id)}&key=${r.viewKey}`;
-}
-
-// البلاغات القديمة (قبل إضافة الرابط) بتاخد مفتاح جديد عند أول إرسال
-async function ensureReportViewLink(r) {
-    if (r.viewKey && r.viewBase) return;
-    if (!r.viewKey) r.viewKey = randomKey();
-    if (!r.viewBase) r.viewBase = reportBaseUrl();
-    if (db && currentUser) {
-        try { await setDoc(doc(db, ...CLOUD_BASE(), 'hse_reports', r.id), { viewKey: r.viewKey, viewBase: r.viewBase }, { merge: true }); }
-        catch (err) { console.warn('view link save failed:', err); }
-    }
-}
-
 function buildCheckGroup(containerId, group, name) {
     const box = document.getElementById(containerId);
     if (!box) return;
@@ -196,8 +167,6 @@ function collectReport() {
         futureActions: isObs ? checks('futureActions') : [],
         futureDescription: isObs ? val('rf-fut-desc') : '',
         photo: '',
-        viewKey: randomKey(),
-        viewBase: reportBaseUrl(),
         emailStatus: 'pending',
         emailedTo: [],
         lang: state.lang
@@ -211,7 +180,6 @@ function buildReportEmail(r) {
     const lines = [
         `بلاغ جديد: ${ar}`,
         `رقم البلاغ: ${r.refNo}`,
-        ...(reportViewUrl(r) ? ['لفتح البلاغ كاملاً بالشكل الرسمي (مع الصورة وللطباعة):', reportViewUrl(r), ''] : []),
         `الموقع: ${r.location}`,
         `تاريخ الحدث: ${r.date}`,
         '',
@@ -232,60 +200,6 @@ function buildReportEmail(r) {
     return { subject: `[${r.refNo}] ${ar} — ${r.location}`, text: lines.join('\n') };
 }
 
-// نسخة HTML من نموذج البلاغ (inline styles فقط — مناسبة لبرامج البريد). الصورة تظهر من الرابط لأن الإيميل لا يتحمل حجمها
-function buildReportEmailHtml(r) {
-    const isObs = r.type === 'observation';
-    const t = REPORT_TYPES[r.type] || REPORT_TYPES.observation;
-    const url = reportViewUrl(r);
-    const mgrs = managersForLocation(r.location).map(m => m.name).join('، ');
-    const v = s => (esc(s || '').replace(/\n/g, '<br>')) || '—';
-    const boxes = (group, arr) => REPORT_OPTIONS[group].map(([code, , ar]) =>
-        `<span style="display:inline-block;margin:2px 0 2px 18px;white-space:nowrap">${(arr || []).includes(code) ? '☑' : '☐'} ${ar}</span>`).join('');
-    const th = 'background:#eef2f7;border:1px solid #94a3b8;padding:7px 10px;font-weight:bold;color:#0a2540;text-align:right;width:20%;font-size:13px';
-    const td = 'border:1px solid #94a3b8;padding:7px 10px;text-align:right;color:#111827;font-size:13px';
-    const row4 = (a, av, b, bv) => `<tr><th style="${th}">${a}</th><td style="${td}">${av}</td><th style="${th}">${b}</th><td style="${td}">${bv}</td></tr>`;
-    const row2 = (a, av) => `<tr><th style="${th}">${a}</th><td colspan="3" style="${td}">${av}</td></tr>`;
-    const sec = (title, body) => `<div style="background:#0a44a8;color:#ffffff;font-weight:bold;padding:6px 12px;margin-top:14px;border-radius:6px 6px 0 0;font-size:13px">${title}</div>` +
-        `<div style="border:1px solid #94a3b8;border-top:none;padding:10px 12px;border-radius:0 0 6px 6px;font-size:13px;word-break:break-word">${body}</div>`;
-
-    const rows = isObs
-        ? row4('الاسم', v(r.name), 'الوظيفة', v(r.job)) +
-          row4('رقم الهاتف', `<span dir="ltr">${v(r.phone)}</span>`, 'الموقع', v(r.location)) +
-          row4('تاريخ الملاحظة', v(r.date), 'تاريخ التسجيل', v(fmtDateTime(r.createdAt))) +
-          row2('الملاحظة', boxes('classification', r.classification)) +
-          row2('مدير الموقع', v(mgrs))
-        : row4('الاسم', v(r.name), 'الوظيفة', v(r.job)) +
-          row4('الموقع', v(r.location), 'تاريخ الحدث', v(r.date)) +
-          row4('تاريخ التسجيل', v(fmtDateTime(r.createdAt)), 'مدير الموقع', v(mgrs)) +
-          row2('تصنيف الخطر', boxes('classification', r.classification));
-
-    const button = url
-        ? `<div style="text-align:center;margin:18px 0 4px"><a href="${esc(url)}" style="display:inline-block;background:#0a44a8;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 26px;border-radius:10px;font-size:14px">فتح البلاغ كاملاً (للطباعة${r.photo ? ' ومع الصورة' : ''})</a></div>`
-        : '';
-    const photoNote = r.photo
-        ? `<div style="margin-top:14px;padding:9px 12px;background:#fff7e0;border:1px solid #f1d58a;border-radius:6px;font-size:12.5px;color:#7a5b00">📎 البلاغ يحتوي على صورة توضيحية — تظهر عند فتح البلاغ من الزر.</div>`
-        : '';
-
-    return `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;color:#111827;line-height:1.7;text-align:right">
-<div style="background:#0a2540;color:#ffffff;padding:14px 18px;border-radius:10px 10px 0 0">
-<div style="font-size:16px;font-weight:bold">شركة القاهرة لتكرير البترول (CORC)</div>
-<div style="font-size:12px;opacity:.85">الإدارة العامة للسلامة والصحة المهنية وحماية البيئة</div></div>
-<div style="padding:16px 14px;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 10px 10px">
-<div style="text-align:center;font-size:20px;font-weight:bold;color:#0a2540">${t.ar}</div>
-<div style="text-align:center;font-size:12px;color:#64748b;font-weight:bold" dir="ltr">${t.en}</div>
-<div style="text-align:center;margin:10px 0 14px"><span style="display:inline-block;border:1.5px solid #0a44a8;border-radius:8px;padding:4px 14px;color:#0a44a8;font-weight:bold" dir="ltr">${esc(r.refNo)}</span></div>
-${button}
-<table style="width:100%;border-collapse:collapse;margin-top:12px">${rows}</table>
-${sec(isObs ? 'وصف الملاحظة' : 'الوصف', v(r.description))}
-${isObs ? sec('العواقب المتوقعة', boxes('consequences', r.consequences)) : ''}
-${sec('الإجراء الفوري المتخذ', v(r.immediateAction))}
-${isObs ? sec('الإجراء المستقبلي الذي ينصح به', boxes('futureActions', r.futureActions)) + sec('وصف الإجراء المستقبلي المقترح', v(r.futureDescription)) : ''}
-${photoNote}
-${button}
-<div style="margin-top:16px;text-align:center;font-size:11px;color:#64748b">بوابة السلامة والصحة المهنية — شركة القاهرة لتكرير البترول (CORC)</div>
-</div></div>`;
-}
-
 window.buildReportMailto = function(r) {
     const to = managersForLocation(r.location).map(m => m.email);
     if (!to.length) return '';
@@ -301,12 +215,10 @@ async function sendReportEmail(r) {
     const cfg = state.emailCfg || {};
     if (!isEmailConfigured(cfg)) return { status: 'not_configured', to, error: '' };
 
-    await ensureReportViewLink(r);
     const { subject, text } = buildReportEmail(r);
-    const html = buildReportEmailHtml(r);
     const results = await Promise.all(mgrs.map(m => emailJsSend(cfg, {
         to_email: m.email, to_name: m.name, from_name: cfg.senderName || 'CORC HSE Portal',
-        subject, message: text, message_html: html, view_url: reportViewUrl(r), ref_no: r.refNo, report_type: REPORT_TYPES[r.type].ar, location: r.location,
+        subject, message: text, ref_no: r.refNo, report_type: REPORT_TYPES[r.type].ar, location: r.location,
         reporter_name: r.name, reporter_job: r.job, reporter_phone: r.phone || '', report_date: r.date
     })));
     const ok = results.filter(x => x.ok).length;

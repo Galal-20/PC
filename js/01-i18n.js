@@ -133,7 +133,8 @@ const i18n = {
         rfNewReport: "إبلاغ جديد",
         rfRefNo: "رقم البلاغ",
         tabManagers: "المديرون والإيميلات",
-        tabReports: "البلاغات"
+        tabReports: "البلاغات",
+        tabStats: "الإحصائيات"
     },
     en: {
         companyName: "Cairo Oil Refining Company",
@@ -264,6 +265,7 @@ const i18n = {
         rfNewReport: "New report",
         rfRefNo: "Report No.",
         tabManagers: "Managers & Email",
-        tabReports: "Reports"
+        tabReports: "Reports",
+        tabStats: "Statistics"
     }
 };

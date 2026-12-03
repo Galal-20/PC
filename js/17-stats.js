@@ -64,11 +64,11 @@ function computeStats(list) {
         depts.set(dk, d);
 
         const pk = normKey(r.name) || '—';
-        const p = people.get(pk) || { key: pk, names: new Map(), total: 0, obs: 0, nm: 0, job: '', empId: '', jobDate: '' };
+        const p = people.get(pk) || { key: pk, names: new Map(), total: 0, obs: 0, nm: 0, job: '', jobDate: '' };
         const pn = cleanSpaces(r.name) || '—';
         p.names.set(pn, (p.names.get(pn) || 0) + 1);
         p.total++; isObs ? p.obs++ : p.nm++;
-        if (date >= p.jobDate) { if (r.job) p.job = cleanSpaces(r.job); if (r.employeeId) p.empId = cleanSpaces(r.employeeId); p.jobDate = date; }
+        if (date >= p.jobDate && r.job) { p.job = cleanSpaces(r.job); p.jobDate = date; }
         people.set(pk, p);
 
         const mk = date.slice(0, 7);
@@ -226,7 +226,7 @@ window.renderAdminStats = function() {
         <div class="flex items-center gap-3 p-2.5 rounded-xl ${i === 0 ? 'bg-amber-500/10' : ''}">
             <span class="w-7 h-7 rounded-lg ${i === 0 ? 'bg-amber-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'} text-xs font-black flex items-center justify-center shrink-0">${i + 1}</span>
             <div class="flex-1 min-w-0"><div class="text-sm font-extrabold truncate text-slate-900 dark:text-white">${esc(p.name)}</div>
-                <div class="text-[11px] text-slate-500 truncate">${esc(p.job || '—')}${p.empId ? ' • رقم وظيفي ' + esc(p.empId) : ''}</div></div>
+                <div class="text-[11px] text-slate-500 truncate">${esc(p.job || '—')}</div></div>
             <span class="px-2.5 py-1 rounded-full bg-corc-blue/10 text-corc-blue dark:text-sky-300 text-xs font-black">${p.total}</span>
         </div>`).join('');
 
@@ -262,13 +262,13 @@ window.exportStatsExcel = function() {
 
     // ---- sheet: all reports (source data) ----
     const list2 = (g, arr) => (arr || []).map(c => optLabelAr(g, c)).join('، ');
-    const rawRows = [[ 'رقم البلاغ', 'النوع', 'تاريخ الحدث', 'الإدارة / الموقع', 'المُبلِّغ', 'الوظيفة', 'الرقم الوظيفي', 'الهاتف', 'التصنيف', 'العواقب المتوقعة', 'الوصف', 'الإجراء الفوري', 'الإجراء المستقبلي المقترح', 'وصف الإجراء المقترح', 'حالة الإيميل', 'تاريخ التسجيل' ].map(v => ({ v, s: S.head })) ];
+    const rawRows = [[ 'رقم البلاغ', 'النوع', 'تاريخ الحدث', 'الإدارة / الموقع', 'المُبلِّغ', 'الوظيفة', 'الهاتف', 'التصنيف', 'العواقب المتوقعة', 'الوصف', 'الإجراء الفوري', 'الإجراء المستقبلي المقترح', 'وصف الإجراء المقترح', 'حالة الإيميل', 'تاريخ التسجيل' ].map(v => ({ v, s: S.head })) ];
     rawRows[0].height = 32;
     list.forEach(r => rawRows.push([
         { v: r.refNo || '', s: S.textC }, { v: TYPE_LABEL[r.type] || '', s: S.textC }, { v: String(r.date || '').slice(0, 10), s: S.textC },
         { v: deptName.get(normKey(r.location) || '—') || xlSafe(r.location), s: S.text },
         { v: personName.get(normKey(r.name) || '—') || xlSafe(r.name), s: S.text },
-        { v: r.job || '', s: S.text }, { v: r.employeeId || '', s: S.textC }, { v: r.phone || '', s: S.textC },
+        { v: r.job || '', s: S.text }, { v: r.phone || '', s: S.textC },
         { v: list2('classification', r.classification), s: S.text }, { v: list2('consequences', r.consequences), s: S.text },
         { v: r.description || '', s: S.text }, { v: r.immediateAction || '', s: S.text },
         { v: list2('futureActions', r.futureActions), s: S.text }, { v: r.futureDescription || '', s: S.text },
@@ -306,12 +306,12 @@ window.exportStatsExcel = function() {
     ];
 
     // ---- sheet: top reporters ----
-    const peoRows = [[ 'الترتيب', 'الاسم', 'الوظيفة', 'الرقم الوظيفي', 'عدد البلاغات', 'بطاقات الملاحظة', 'الحوادث الوشيكة' ].map(v => ({ v, s: S.head }))];
+    const peoRows = [[ 'الترتيب', 'الاسم', 'الوظيفة', 'عدد البلاغات', 'بطاقات الملاحظة', 'الحوادث الوشيكة' ].map(v => ({ v, s: S.head }))];
     peoRows[0].height = 30;
     st.people.forEach((p, i) => {
         const r = i + 2, nm = personName.get(p.key);
         peoRows.push([
-            { v: i + 1, s: S.num }, { v: nm, s: S.text }, { v: p.job || '', s: S.text }, { v: p.empId || '', s: S.textC },
+            { v: i + 1, s: S.num }, { v: nm, s: S.text }, { v: p.job || '', s: S.text },
             { v: p.total, s: S.num, f: `COUNTIF(${nameCol},$B${r})` },
             { v: p.obs, s: S.num, f: `COUNTIFS(${nameCol},$B${r},${typeCol},"${T_OBS}")` },
             { v: p.nm, s: S.num, f: `COUNTIFS(${nameCol},$B${r},${typeCol},"${T_NM}")` }
@@ -335,8 +335,8 @@ window.exportStatsExcel = function() {
         kv('عدد الإدارات / المواقع', nd, `COUNTA(${dRng('A')})`),
         kv('أكثر إدارة إبلاغاً', deptName.get(st.depts[0].key), `INDEX(${dRng('A')},MATCH(MAX(${dRng('B')}),${dRng('B')},0))`),
         kv('عدد بلاغات هذه الإدارة', maxD, `MAX(${dRng('B')})`),
-        kv('أكثر شخص إبلاغاً', personName.get(st.people[0].key), `INDEX(${pRng('B')},MATCH(MAX(${pRng('E')}),${pRng('E')},0))`),
-        kv('عدد بلاغاته', maxP, `MAX(${pRng('E')})`),
+        kv('أكثر شخص إبلاغاً', personName.get(st.people[0].key), `INDEX(${pRng('B')},MATCH(MAX(${pRng('D')}),${pRng('D')},0))`),
+        kv('عدد بلاغاته', maxP, `MAX(${pRng('D')})`),
         [],
         [{ v: 'ملاحظة: الأرقام معادلات مرتبطة بورقة «كل البلاغات» — عدّل البيانات هناك وستتحدّث الإحصائيات والرسوم تلقائياً.', s: S.note }]
     ];
@@ -345,8 +345,8 @@ window.exportStatsExcel = function() {
     const bytes = XlsxLite.build({ sheets: [
         { name: SUM, rows: sumRows, cols: [30, 34], merges: ['A1:E1', 'A2:E2', 'A3:E3', 'A15:E15'] },
         { name: DEP, rows: depRows, cols: [34, 17, 17, 17, 19], freezeRows: 1, charts },
-        { name: PEO, rows: peoRows, cols: [9, 30, 28, 16, 15, 17, 17], freezeRows: 1, filter: `A1:G${np + 1}` },
-        { name: RAW, rows: rawRows, cols: [17, 15, 13, 26, 22, 22, 15, 15, 24, 30, 48, 36, 28, 36, 18, 18], freezeRows: 1, filter: `A1:P${nRaw + 1}` }
+        { name: PEO, rows: peoRows, cols: [9, 30, 28, 15, 17, 17], freezeRows: 1, filter: `A1:F${np + 1}` },
+        { name: RAW, rows: rawRows, cols: [17, 15, 13, 26, 22, 22, 15, 24, 30, 48, 36, 28, 36, 18, 18], freezeRows: 1, filter: `A1:O${nRaw + 1}` }
     ] });
     XlsxLite.download(bytes, `CORC-HSE-Statistics_${isoLocal(new Date())}.xlsx`);
     showToast('تم تصدير الإحصائيات إلى Excel ✔', 'success');

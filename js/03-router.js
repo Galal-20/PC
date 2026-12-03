@@ -85,7 +85,6 @@ function updateRouteViews() {
         renderReportLocations();
     }
     applyCompanyLogoToDOM();
-    if (typeof refreshSharedReport === 'function') refreshSharedReport();
 }
 
 window.switchAdminTab = function(tabName) {
@@ -113,4 +112,5 @@ function renderAdminWorkspace() {
     ensureReportsListener();
     renderAdminManagers();
     renderAdminReports();
+    renderAdminStats();
 }
