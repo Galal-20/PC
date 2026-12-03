@@ -6,6 +6,7 @@
 let reportsListenDb = null;
 let reportsUnsub = null;
 state.openReportId = null;
+let pendingDeepLinkReport = new URLSearchParams(window.location.search).get('report');   // رابط البلاغ القادم من الإيميل
 
 // البلاغات تُقرأ من السحابة فقط عند دخول الأدمن (الزائر العادي لا يحمّلها)
 function ensureReportsListener() {
@@ -19,6 +20,12 @@ function ensureReportsListener() {
         if (!state.isAdmin) return;
         renderAdminReports();
         renderAdminStats();
+        if (pendingDeepLinkReport && state.reports.some(r => r.id === pendingDeepLinkReport)) {
+            const id = pendingDeepLinkReport;
+            pendingDeepLinkReport = null;
+            switchAdminTab('reports');
+            openReportDetail(id);
+        }
         if (state.openReportId) {
             if (state.reports.some(r => r.id === state.openReportId)) renderReportDetail();
             else closeModal('report-detail-modal');
@@ -121,6 +128,7 @@ function buildReportDoc(r) {
     const t = REPORT_TYPES[r.type] || REPORT_TYPES.observation;
     const img = safeImgSrc(r.photo);
     const mgrs = managersForLocation(r.location);
+    const mgrNames = mgrs.map(m => m.name).join('، ');
     const text = s => esc(s || '—');
     const logo = esc(state.companyLogo);
 
@@ -134,12 +142,14 @@ function buildReportDoc(r) {
 
     <table class="pd-table">
         <tr><th>الاسم</th><td>${text(r.name)}</td><th>الوظيفة</th><td>${text(r.job)}</td></tr>
-        <tr><th>${isObs ? 'رقم الهاتف' : 'الموقع'}</th><td dir="${isObs ? 'ltr' : 'rtl'}" style="text-align:right">${text(isObs ? r.phone : r.location)}</td>
-            <th>${isObs ? 'الموقع' : 'تاريخ الحدث'}</th><td>${text(isObs ? r.location : r.date)}</td></tr>
-        <tr><th>${isObs ? 'تاريخ الملاحظة' : 'تاريخ التسجيل'}</th><td>${text(isObs ? r.date : fmtDateTime(r.createdAt))}</td>
-            <th>${isObs ? 'تاريخ التسجيل' : 'مدير الموقع'}</th><td>${isObs ? esc(fmtDateTime(r.createdAt)) : text(mgrs.map(m => m.name).join('، '))}</td></tr>
+        <tr><th>الرقم الوظيفي</th><td dir="ltr" style="text-align:right">${text(r.employeeId)}</td>
+            ${isObs ? `<th>رقم الهاتف</th><td dir="ltr" style="text-align:right">${text(r.phone)}</td>`
+                    : `<th>تاريخ الحدث</th><td>${text(r.date)}</td>`}</tr>
+        <tr><th>الموقع</th><td>${text(r.location)}</td>
+            ${isObs ? `<th>تاريخ الملاحظة</th><td>${text(r.date)}</td>` : `<th>مدير الموقع</th><td>${text(mgrNames)}</td>`}</tr>
+        <tr><th>تاريخ التسجيل</th><td${isObs ? '' : ' colspan="3"'}>${esc(fmtDateTime(r.createdAt))}</td>
+            ${isObs ? `<th>مدير الموقع</th><td>${text(mgrNames)}</td>` : ''}</tr>
         <tr><th>${isObs ? 'الملاحظة' : 'تصنيف الخطر'}</th><td colspan="3">${pdChecks('classification', r.classification)}</td></tr>
-        ${isObs ? `<tr><th>مدير الموقع</th><td colspan="3">${text(mgrs.map(m => m.name).join('، '))}</td></tr>` : ''}
     </table>
 
     <div class="pd-sec">${isObs ? 'وصف الملاحظة' : 'الوصف'}</div>
@@ -181,8 +191,46 @@ function renderReportDetail() {
     const link = document.getElementById('report-mailto-btn');
     if (mailto) { link.href = mailto; link.classList.remove('hidden'); }
     else { link.removeAttribute('href'); link.classList.add('hidden'); }
-    document.getElementById('report-resend-btn').classList.toggle('hidden', !to.length);
+
+    // الزر ظاهر دائماً؛ يتعطّل فقط لو لا يوجد مدير مسجّل للموقع (مع توضيح السبب)
+    const resend = document.getElementById('report-resend-btn');
+    resend.disabled = !to.length;
+    resend.classList.toggle('opacity-50', !to.length);
+    resend.title = to.length ? '' : 'سجّل مدير هذا الموقع أولاً من تبويب "المديرون والإيميلات"';
+    if (!to.length) {
+        document.getElementById('report-detail-status').insertAdjacentHTML('beforeend',
+            `<span class="text-[11px] text-amber-600 dark:text-amber-400 font-bold">⚠ لا يوجد مدير مسجّل للموقع «${esc(r.location)}» — أضفه من تبويب "المديرون والإيميلات"</span>`);
+    }
+
+    // معاينة الإيميل + رابط البلاغ
+    const mail = buildReportEmail(r);
+    document.getElementById('report-link-input').value = buildReportLink(r);
+    document.getElementById('report-email-subject').textContent = mail.subject;
+    document.getElementById('report-email-body').innerHTML = buildReportEmailHtml(r);
 }
+
+function copyText(text) {
+    const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+        ta.remove(); return ok;
+    };
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, fallback);
+    return Promise.resolve(fallback());
+}
+window.copyReportLink = async function() {
+    const r = getOpenReport();
+    const ok = r ? await copyText(buildReportLink(r)) : false;
+    showToast(ok ? 'تم نسخ رابط البلاغ' : 'تعذّر النسخ — حدّد الرابط وانسخه يدوياً', ok ? 'success' : 'error');
+};
+window.copyReportEmail = async function() {
+    const r = getOpenReport();
+    const m = r ? buildReportEmail(r) : null;
+    const ok = m ? await copyText(m.subject + '\n\n' + m.text) : false;
+    showToast(ok ? 'تم نسخ نص الإيميل' : 'تعذّر النسخ', ok ? 'success' : 'error');
+};
 
 window.openReportDetail = function(id) {
     if (!state.isAdmin) return;

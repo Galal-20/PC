@@ -183,14 +183,17 @@
                 <!-- Type switcher -->
                 <div class="px-5 sm:px-8 py-5 bg-gradient-to-l from-[#0b1b34] to-[#0a3d91]">
                     <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white/10">
-                        <button type="button" id="report-tab-observation" onclick="setReportType('observation')" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-sm sm:text-base transition bg-white text-corc-navy shadow-lg">
-                            <i class="fa-solid fa-clipboard-check"></i><span data-i18n="rtObservation">بطاقة ملاحظة</span>
+                        <button type="button" id="report-tab-observation" onclick="toggleReportType('observation')" aria-expanded="false" aria-controls="report-collapse" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-sm sm:text-base transition text-white/85 hover:bg-white/10">
+                            <i class="fa-solid fa-clipboard-check"></i><span data-i18n="rtObservation">بطاقة ملاحظة</span><i id="report-chev-observation" class="fa-solid fa-chevron-down rf-chev ms-1"></i>
                         </button>
-                        <button type="button" id="report-tab-nearmiss" onclick="setReportType('nearmiss')" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-sm sm:text-base transition text-white/80 hover:bg-white/10">
-                            <i class="fa-solid fa-triangle-exclamation"></i><span data-i18n="rtNearMiss">حادث وشيك</span>
+                        <button type="button" id="report-tab-nearmiss" onclick="toggleReportType('nearmiss')" aria-expanded="false" aria-controls="report-collapse" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-sm sm:text-base transition text-white/85 hover:bg-white/10">
+                            <i class="fa-solid fa-triangle-exclamation"></i><span data-i18n="rtNearMiss">حادث وشيك</span><i id="report-chev-nearmiss" class="fa-solid fa-chevron-down rf-chev ms-1"></i>
                         </button>
                     </div>
                 </div>
+
+                <!-- Collapsible content (opens when a type is clicked, closes when clicked again) -->
+                <div id="report-collapse" class="rf-collapse"><div>
 
                 <!-- FORM -->
                 <div id="report-form-wrap" class="p-6 sm:p-9">
@@ -207,12 +210,15 @@
                                 <label for="rf-job" class="rf-label" data-i18n="rfJob">الوظيفة</label>
                                 <input id="rf-job" type="text" required maxlength="80" class="rf-input" placeholder="مثال: مدير عام مساعد" data-i18n-placeholder="rfPhJob">
                             </div>
-                        </div>
-
-                        <!-- Phone (observation only) -->
-                        <div data-block="phone">
-                            <label for="rf-phone" class="rf-label" data-i18n="rfPhone">رقم الهاتف</label>
-                            <input id="rf-phone" type="tel" inputmode="tel" dir="ltr" maxlength="20" class="rf-input sm:max-w-xs" placeholder="01XXXXXXXXX">
+                            <div>
+                                <label for="rf-empid" class="rf-label" data-i18n="rfEmpId">الرقم الوظيفي</label>
+                                <input id="rf-empid" type="text" required maxlength="20" dir="ltr" autocomplete="off" class="rf-input" placeholder="مثال: 12345" data-i18n-placeholder="rfPhEmpId">
+                            </div>
+                            <!-- Phone (observation only) -->
+                            <div data-only="observation">
+                                <label for="rf-phone" class="rf-label" data-i18n="rfPhone">رقم الهاتف</label>
+                                <input id="rf-phone" type="tel" inputmode="tel" dir="ltr" maxlength="20" class="rf-input" placeholder="01XXXXXXXXX">
+                            </div>
                         </div>
 
                         <!-- Classification -->
@@ -299,6 +305,8 @@
                         <i class="fa-solid fa-plus"></i><span data-i18n="rfNewReport">إبلاغ جديد</span>
                     </button>
                 </div>
+
+                </div></div><!-- /report-collapse -->
             </div>
         </div>
     </section>
@@ -450,13 +458,13 @@
                 <img data-company-logo src="logo.jpeg" alt="CORC" onerror="this.src='https://placehold.co/80x80/0056b3/ffffff?text=CORC'" class="w-11 h-11 rounded-xl object-cover shadow">
                 <div>
                     <h4 class="font-extrabold text-slate-900 dark:text-white text-sm" data-i18n="companyName">شركة القاهرة لتكرير البترول</h4>
-                    <p class="text-xs text-slate-500" data-i18n="footerCopy">الإدارة العامة للسلامة والصحة المهنية وحماية البيئة</p>
+                    <p class="text-xs text-slate-500" data-i18n="footerCopy">الإدارة العامة للسلامة والصحة المهنية وحماية البيئة © 2026</p>
                 </div>
             </div>
             <div class="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-xs text-slate-500 font-semibold text-center">
                 <span>Cairo Oil Refining Company (CORC)</span>
                 <span class="hidden sm:inline">•</span>
-                <span class="text-corc-blue dark:text-sky-400">Glanza Software Solutions © 2026</span> 
+                <span class="text-corc-blue dark:text-sky-400">HSE Digital Archive</span>
             </div>
         </div>
     </footer>
@@ -707,7 +715,7 @@
                                         <summary class="font-bold cursor-pointer text-corc-blue dark:text-sky-400">كيف أفعّل الإرسال؟ (مجاني — EmailJS)</summary>
                                         <ol class="list-decimal pr-5 mt-2.5 space-y-1.5 leading-relaxed">
                                             <li>أنشئ حساباً على <a href="https://www.emailjs.com" target="_blank" rel="noopener" class="underline font-bold">emailjs.com</a> ثم من <b>Email Services</b> اربط إيميل الشركة (Gmail / Outlook ...) وانسخ <b>Service ID</b>.</li>
-                                            <li>من <b>Email Templates</b> أنشئ قالباً: <b>To Email</b> = <code dir="ltr">{{to_email}}</code> ، <b>Subject</b> = <code dir="ltr">{{subject}}</code> ، والمحتوى = <code dir="ltr">{{message}}</code> ثم انسخ <b>Template ID</b>.</li>
+                                            <li>من <b>Email Templates</b> أنشئ قالباً: <b>To Email</b> = <code dir="ltr">{{to_email}}</code> ، <b>Subject</b> = <code dir="ltr">{{subject}}</code> ، والمحتوى = <code dir="ltr">{{{message_html}}}</code> (ثلاث أقواس — إيميل منسّق وفيه زر رابط البلاغ) أو <code dir="ltr">{{message}}</code> لنص عادي، ثم انسخ <b>Template ID</b>.</li>
                                             <li>من <b>Account</b> انسخ <b>Public Key</b>، والصق الثلاثة هنا واضغط حفظ ثم جرّب رسالة تجريبية.</li>
                                         </ol>
                                     </details>
@@ -1167,8 +1175,27 @@ service cloud.firestore {
                 <i class="fa-solid fa-envelope text-slate-400"></i>
                 <div id="report-detail-status" class="flex flex-wrap items-center gap-2 flex-1"></div>
                 <button id="report-resend-btn" onclick="resendReportEmail()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"><i class="fa-solid fa-paper-plane"></i> إرسال الإيميل للمدير</button>
+                <button id="report-copylink-btn" type="button" onclick="copyReportLink()" class="px-3 py-1.5 rounded-xl bg-corc-blue hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-link"></i> نسخ رابط البلاغ</button>
                 <a id="report-mailto-btn" href="#" class="hidden px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-at"></i> فتح في برنامج البريد</a>
             </div>
+            <!-- Email preview + direct link to this report (not printed) -->
+            <details open class="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900 text-xs">
+                <summary class="cursor-pointer font-bold text-corc-blue dark:text-sky-400 select-none">معاينة الإيميل ورابط البلاغ</summary>
+                <div class="mt-3 space-y-3">
+                    <div>
+                        <div class="font-bold text-slate-500 mb-1">رابط البلاغ (يفتحه الأدمن بعد تسجيل الدخول)</div>
+                        <div class="flex items-center gap-2">
+                            <input id="report-link-input" readonly dir="ltr" class="adm-input flex-1 text-xs font-mono" onfocus="this.select()">
+                            <button type="button" onclick="copyReportLink()" class="px-3 py-2 rounded-xl bg-corc-blue hover:bg-blue-700 text-white font-bold whitespace-nowrap"><i class="fa-solid fa-link"></i> نسخ الرابط</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="font-bold text-slate-500 mb-1">الموضوع: <span id="report-email-subject" class="text-slate-800 dark:text-slate-200"></span></div>
+                        <div id="report-email-body" class="rounded-xl bg-white text-slate-900 border border-slate-200 p-3 text-[13px] max-h-72 overflow-auto"></div>
+                    </div>
+                    <button type="button" onclick="copyReportEmail()" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold"><i class="fa-regular fa-copy"></i> نسخ نص الإيميل</button>
+                </div>
+            </details>
             <!-- Paper preview: this exact markup is what gets printed -->
             <div class="p-3 sm:p-6">
                 <div id="report-print-doc" class="print-doc screen-paper" dir="rtl"></div>

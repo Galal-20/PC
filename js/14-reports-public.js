@@ -17,11 +17,12 @@ const REPORT_TYPES = {
 };
 // ترتيب الحقول لكل نوع (مطابق للتصميم). الحقل غير الموجود = مخفي
 const REPORT_LAYOUT = {
-    observation: { identity: 1, phone: 2, classification: 3, locdate: 4, desc: 5, consequences: 6, immediate: 7, photo: 8, futureActions: 9, futureDesc: 10 },
+    observation: { identity: 1, classification: 3, locdate: 4, desc: 5, consequences: 6, immediate: 7, photo: 8, futureActions: 9, futureDesc: 10 },
     nearmiss: { identity: 1, classification: 2, locdate: 3, desc: 4, photo: 5, immediate: 6 }
 };
 
 let reportPhotoFile = null;
+state.reportOpen = false;   // الـ accordion مغلق افتراضياً
 let reportSubmitting = false;
 
 function optLabelAr(group, code) {
@@ -65,11 +66,8 @@ window.setReportType = function(type) {
     state.reportType = type;
     const isObs = type === 'observation';
 
-    ['observation', 'nearmiss'].forEach(t => {
-        const b = document.getElementById('report-tab-' + t);
-        if (b) b.className = 'flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-sm sm:text-base transition ' +
-            (t === type ? 'bg-white text-corc-navy shadow-lg' : 'text-white/80 hover:bg-white/10');
-    });
+    updateReportTabs();
+    document.querySelectorAll('#report-form [data-only]').forEach(el => el.classList.toggle('hidden', el.dataset.only !== type));
 
     setI18nText('report-form-title', isObs ? 'formObsTitle' : 'formNearTitle');
     setI18nText('rf-class-label', isObs ? 'rfClassObs' : 'rfClassNear');
@@ -157,6 +155,7 @@ function collectReport() {
         createdAt: now.toISOString(),
         name: val('rf-name'),
         job: val('rf-job'),
+        employeeId: val('rf-empid'),
         phone: isObs ? val('rf-phone') : '',
         classification: checks('classification'),
         location,
@@ -173,6 +172,17 @@ function collectReport() {
     };
 }
 
+// ---------- رابط البلاغ (يفتح البلاغ كاملاً في لوحة الأدمن بعد تسجيل الدخول) ----------
+function buildReportLink(r) {
+    try {
+        const u = new URL(window.location.href);
+        u.hash = '';
+        u.search = '?admin=true&report=' + encodeURIComponent(r.id);
+        return u.toString();
+    } catch (_) { return ''; }
+}
+window.buildReportLink = buildReportLink;
+
 // ---------- نص الإيميل ----------
 function buildReportEmail(r) {
     const ar = REPORT_TYPES[r.type].ar;
@@ -182,8 +192,9 @@ function buildReportEmail(r) {
         `رقم البلاغ: ${r.refNo}`,
         `الموقع: ${r.location}`,
         `تاريخ الحدث: ${r.date}`,
+        `رابط البلاغ: ${buildReportLink(r)}`,
         '',
-        `المُبلِّغ: ${r.name} — ${r.job}${r.phone ? ' — ' + r.phone : ''}`,
+        `المُبلِّغ: ${r.name} — ${r.job} — الرقم الوظيفي: ${r.employeeId || '—'}${r.phone ? ' — ' + r.phone : ''}`,
         `${r.type === 'observation' ? 'الملاحظة' : 'تصنيف الخطر'}: ${list('classification', r.classification)}`,
         '',
         `${r.type === 'observation' ? 'وصف الملاحظة' : 'الوصف'}:`,
@@ -199,6 +210,41 @@ function buildReportEmail(r) {
     lines.push('', 'بوابة السلامة والصحة المهنية — شركة القاهرة لتكرير البترول (CORC)');
     return { subject: `[${r.refNo}] ${ar} — ${r.location}`, text: lines.join('\n') };
 }
+
+// نسخة HTML منسّقة من الإيميل — تُرسَل في المتغيّر message_html (للقالب {{{message_html}}})
+function buildReportEmailHtml(r) {
+    const isObs = r.type === 'observation';
+    const t = REPORT_TYPES[r.type] || REPORT_TYPES.observation;
+    const list = (g, arr) => (arr && arr.length) ? arr.map(c => esc(optLabelAr(g, c))).join('، ') : '—';
+    const val = v => esc(v || '—');
+    const link = buildReportLink(r);
+    const td = 'padding:8px 12px;border:1px solid #cbd5e1;';
+    const row = (k, v) => `<tr><td style="${td}background:#eef2f7;font-weight:bold;width:30%;color:#0a2540">${k}</td><td style="${td}">${v}</td></tr>`;
+    const block = (title, body) => `<div style="margin-top:16px"><div style="background:#0a44a8;color:#ffffff;padding:6px 12px;border-radius:6px 6px 0 0;font-weight:bold;font-size:13px">${title}</div>` +
+        `<div style="border:1px solid #cbd5e1;border-top:none;padding:10px 12px;border-radius:0 0 6px 6px;white-space:pre-wrap;word-break:break-word">${body}</div></div>`;
+    return `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;max-width:640px;margin:0 auto;color:#111827;line-height:1.7;text-align:right">` +
+        `<div style="background:#0a44a8;color:#ffffff;padding:16px 20px;border-radius:10px 10px 0 0">` +
+            `<div style="font-size:12px;opacity:.85">شركة القاهرة لتكرير البترول (CORC) — السلامة والصحة المهنية</div>` +
+            `<div style="font-size:20px;font-weight:bold;margin-top:4px">بلاغ جديد: ${esc(t.ar)}</div>` +
+            `<div style="font-size:13px;margin-top:2px">رقم البلاغ: <span dir="ltr">${esc(r.refNo)}</span></div></div>` +
+        `<div style="border:1px solid #cbd5e1;border-top:none;padding:16px 20px;border-radius:0 0 10px 10px">` +
+        `<table style="width:100%;border-collapse:collapse;font-size:14px">` +
+            row('الموقع', `<b>${val(r.location)}</b>`) + row('تاريخ الحدث', val(r.date)) +
+            row('المُبلِّغ', `${val(r.name)} — ${val(r.job)}`) +
+            row('الرقم الوظيفي', `<span dir="ltr">${val(r.employeeId)}</span>`) +
+            (isObs ? row('رقم الهاتف', `<span dir="ltr">${val(r.phone)}</span>`) : '') +
+            row(isObs ? 'الملاحظة' : 'تصنيف الخطر', list('classification', r.classification)) +
+        `</table>` +
+        block(isObs ? 'وصف الملاحظة' : 'الوصف', val(r.description)) +
+        (isObs ? block('العواقب المتوقعة', list('consequences', r.consequences)) : '') +
+        block('الإجراء الفوري المتخذ', val(r.immediateAction)) +
+        (isObs ? block('الإجراء المستقبلي المقترح', list('futureActions', r.futureActions) + (r.futureDescription ? '\n' + val(r.futureDescription) : '')) : '') +
+        (r.photo ? `<div style="margin-top:12px;font-size:12px;color:#64748b">* مرفقة صورة توضيحية — تظهر عند فتح البلاغ كاملاً.</div>` : '') +
+        `<div style="text-align:center;margin:24px 0 8px"><a href="${esc(link)}" style="background:#0a44a8;color:#ffffff;text-decoration:none;padding:12px 28px;border-radius:8px;font-weight:bold;display:inline-block">عرض البلاغ كاملاً</a></div>` +
+        `<div dir="ltr" style="font-size:11px;color:#64748b;text-align:center;word-break:break-all">${esc(link)}</div>` +
+        `</div></div>`;
+}
+window.buildReportEmailHtml = buildReportEmailHtml;
 
 window.buildReportMailto = function(r) {
     const to = managersForLocation(r.location).map(m => m.email);
@@ -218,8 +264,8 @@ async function sendReportEmail(r) {
     const { subject, text } = buildReportEmail(r);
     const results = await Promise.all(mgrs.map(m => emailJsSend(cfg, {
         to_email: m.email, to_name: m.name, from_name: cfg.senderName || 'CORC HSE Portal',
-        subject, message: text, ref_no: r.refNo, report_type: REPORT_TYPES[r.type].ar, location: r.location,
-        reporter_name: r.name, reporter_job: r.job, reporter_phone: r.phone || '', report_date: r.date
+        subject, message: text, message_html: buildReportEmailHtml(r), ref_no: r.refNo, report_type: REPORT_TYPES[r.type].ar, location: r.location,
+        reporter_name: r.name, reporter_job: r.job, reporter_emp_id: r.employeeId || '', report_link: buildReportLink(r), reporter_phone: r.phone || '', report_date: r.date
     })));
     const ok = results.filter(x => x.ok).length;
     return { status: ok === mgrs.length ? 'sent' : (ok ? 'partial' : 'failed'), to, error: (results.find(x => !x.ok) || {}).error || '' };
@@ -238,6 +284,10 @@ window.submitReport = async function(e) {
     }
     if (!r.location) {
         showToast(ar ? 'اختر الموقع أو اكتبه' : 'Please choose or type the location', 'error');
+        return;
+    }
+    if (!/^[A-Za-z0-9\-\/]{1,20}$/.test(r.employeeId)) {
+        showToast(ar ? 'اكتب الرقم الوظيفي بشكل صحيح (أرقام أو حروف إنجليزية)' : 'Please enter a valid employee ID', 'error');
         return;
     }
     if (r.phone && !/^[0-9+\-\s()]{6,20}$/.test(r.phone)) {
@@ -297,7 +347,7 @@ function showReportSuccess(r, mail) {
     document.getElementById('report-success').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-window.resetReportForm = function() {
+window.resetReportForm = function(opts) {
     document.getElementById('report-form').reset();
     clearReportPhoto();
     const d = document.getElementById('rf-date');
@@ -305,5 +355,34 @@ window.resetReportForm = function() {
     onReportLocationChange(document.getElementById('rf-location'));
     document.getElementById('report-success').classList.add('hidden');
     document.getElementById('report-form-wrap').classList.remove('hidden');
-    document.getElementById('report-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!opts || opts.scroll !== false) document.getElementById('report-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+// ---------- Accordion: click a type to open it, click it again to close ----------
+function updateReportTabs() {
+    const BASE = 'flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-sm sm:text-base transition';
+    ['observation', 'nearmiss'].forEach(t => {
+        const active = state.reportOpen && state.reportType === t;
+        const b = document.getElementById('report-tab-' + t);
+        if (b) {
+            b.className = BASE + (active ? ' bg-white text-corc-navy shadow-lg' : ' text-white/85 hover:bg-white/10');
+            b.setAttribute('aria-expanded', active ? 'true' : 'false');
+        }
+        const c = document.getElementById('report-chev-' + t);
+        if (c) c.classList.toggle('open', active);
+    });
+}
+
+window.toggleReportType = function(type) {
+    if (!REPORT_LAYOUT[type]) return;
+    if (state.reportOpen && state.reportType === type) {
+        state.reportOpen = false;                       // نفس النوع مفتوح -> إخفاء
+    } else {
+        const success = document.getElementById('report-success');
+        if (success && !success.classList.contains('hidden')) resetReportForm({ scroll: false });
+        state.reportOpen = true;
+        setReportType(type);                            // فتح / تبديل النوع
+    }
+    document.getElementById('report-collapse').classList.toggle('open', state.reportOpen);
+    updateReportTabs();
 };
