@@ -53,6 +53,10 @@
                 <!-- Desktop Navigation Links -->
                 <nav class="hidden lg:flex items-center gap-7 font-semibold text-sm">
                     <a href="#home" class="text-slate-700 dark:text-slate-200 hover:text-corc-blue dark:hover:text-amber-400 transition-colors" data-i18n="navHome">الرئيسية</a>
+                    <a href="#report-section" class="text-corc-red hover:text-red-700 transition-colors flex items-center gap-1.5 font-bold">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span data-i18n="navReport">الإبلاغ</span>
+                    </a>
                     <a href="#archive-section" class="text-slate-700 dark:text-slate-200 hover:text-corc-blue dark:hover:text-amber-400 transition-colors flex items-center gap-1.5">
                         <i class="fa-solid fa-folder-tree text-corc-amber"></i>
                         <span data-i18n="navArchive">الأرشيف الشجري</span>
@@ -111,6 +115,10 @@
                             <i class="fa-solid fa-fire-extinguisher text-corc-red text-lg"></i>
                             <span data-i18n="heroCtaNews">أحدث المناورات والأخبار</span>
                         </a>
+                        <a href="#report-section" class="px-6 py-3.5 rounded-2xl bg-corc-red hover:bg-red-700 text-white font-bold shadow-lg shadow-red-600/25 transform hover:-translate-y-0.5 transition-all flex items-center gap-2.5">
+                            <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                            <span data-i18n="heroCtaReport">بلّغ عن ملاحظة أو حادث وشيك</span>
+                        </a>
                     </div>
                 </div>
 
@@ -159,6 +167,142 @@
     <!-- ===================================================================== -->
     <!-- HIERARCHICAL TREE ARCHIVE SYSTEM (نظام الأرشيف الشجري المتكامل) -->
     <!-- ===================================================================== -->
+    <!-- ================= REPORT SECTION (public): Observation Card & Near Miss ================= -->
+    <section id="report-section" class="py-14 reveal">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center gap-2 text-corc-red font-bold text-sm sm:text-base mb-2">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                    <span data-i18n="reportTag">الإبلاغ عن الملاحظات والحوادث الوشيكة</span>
+                </div>
+                <h2 class="text-3xl sm:text-5xl font-black text-slate-900 dark:text-white leading-tight" data-i18n="reportHeading">بلّغ الآن — سلامتك مسؤولية الجميع</h2>
+                <p class="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-3 max-w-2xl mx-auto" data-i18n="reportSub">يمكن لأي عامل الإبلاغ عن ملاحظة أو حادث وشيك، ويصل البلاغ تلقائياً إلى مدير عام الموقع المعني.</p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-[2rem] border border-slate-200/70 dark:border-slate-800 shadow-2xl shadow-slate-300/40 dark:shadow-black/30 overflow-hidden">
+                <!-- Type switcher -->
+                <div class="px-5 sm:px-8 py-5 bg-gradient-to-l from-[#0b1b34] to-[#0a3d91]">
+                    <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white/10">
+                        <button type="button" id="report-tab-observation" onclick="setReportType('observation')" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-sm sm:text-base transition bg-white text-corc-navy shadow-lg">
+                            <i class="fa-solid fa-clipboard-check"></i><span data-i18n="rtObservation">بطاقة ملاحظة</span>
+                        </button>
+                        <button type="button" id="report-tab-nearmiss" onclick="setReportType('nearmiss')" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-extrabold text-sm sm:text-base transition text-white/80 hover:bg-white/10">
+                            <i class="fa-solid fa-triangle-exclamation"></i><span data-i18n="rtNearMiss">حادث وشيك</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- FORM -->
+                <div id="report-form-wrap" class="p-6 sm:p-9">
+                    <h3 id="report-form-title" data-i18n="formObsTitle" class="text-xl sm:text-2xl font-black text-corc-navy dark:text-white pb-3 mb-7 border-b-2 border-slate-800/80 dark:border-slate-500 w-fit">بطاقة إبلاغ عن ملاحظة</h3>
+
+                    <form id="report-form" onsubmit="submitReport(event)" class="flex flex-col gap-6">
+                        <!-- Name + Job -->
+                        <div data-block="identity" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="rf-name" class="rf-label" data-i18n="rfName">الاسم</label>
+                                <input id="rf-name" type="text" required maxlength="80" autocomplete="name" class="rf-input" placeholder="مثال: احمد علي" data-i18n-placeholder="rfPhName">
+                            </div>
+                            <div>
+                                <label for="rf-job" class="rf-label" data-i18n="rfJob">الوظيفة</label>
+                                <input id="rf-job" type="text" required maxlength="80" class="rf-input" placeholder="مثال: مدير عام مساعد" data-i18n-placeholder="rfPhJob">
+                            </div>
+                        </div>
+
+                        <!-- Phone (observation only) -->
+                        <div data-block="phone">
+                            <label for="rf-phone" class="rf-label" data-i18n="rfPhone">رقم الهاتف</label>
+                            <input id="rf-phone" type="tel" inputmode="tel" dir="ltr" maxlength="20" class="rf-input sm:max-w-xs" placeholder="01XXXXXXXXX">
+                        </div>
+
+                        <!-- Classification -->
+                        <div data-block="classification">
+                            <span id="rf-class-label" class="rf-label" data-i18n="rfClassObs">الملاحظة</span>
+                            <div id="rf-class-group" class="rf-check-grid"></div>
+                        </div>
+
+                        <!-- Location + Date -->
+                        <div data-block="locdate" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="rf-location" class="rf-label" data-i18n="rfLocation">الموقع</label>
+                                <div class="relative">
+                                    <i class="fa-solid fa-location-dot absolute top-1/2 -translate-y-1/2 right-4 text-corc-blue pointer-events-none"></i>
+                                    <select id="rf-location" required onchange="onReportLocationChange(this)" class="rf-input pr-11"></select>
+                                </div>
+                                <input id="rf-location-other" type="text" maxlength="100" class="rf-input mt-2 hidden" placeholder="اكتب اسم الموقع" data-i18n-placeholder="rfLocationOtherPh">
+                            </div>
+                            <div>
+                                <label for="rf-date" class="rf-label" data-i18n="rfDate">التاريخ</label>
+                                <div class="relative">
+                                    <i class="fa-regular fa-calendar absolute top-1/2 -translate-y-1/2 right-4 text-corc-blue pointer-events-none"></i>
+                                    <input id="rf-date" type="date" required class="rf-input pr-11">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Description -->
+                        <div data-block="desc">
+                            <label for="rf-desc" id="rf-desc-label" class="rf-label" data-i18n="rfDescObs">وصف الملاحظة</label>
+                            <textarea id="rf-desc" required maxlength="2000" rows="5" class="rf-input"></textarea>
+                        </div>
+
+                        <!-- Expected consequences (observation only) -->
+                        <div data-block="consequences">
+                            <span class="rf-label" data-i18n="rfConsequences">العواقب المتوقعة</span>
+                            <div id="rf-cons-group" class="rf-check-grid"></div>
+                        </div>
+
+                        <!-- Immediate action -->
+                        <div data-block="immediate">
+                            <label for="rf-immediate" class="rf-label" data-i18n="rfImmediate">الاجراء الفوري المتخذ (ان وجد)</label>
+                            <textarea id="rf-immediate" maxlength="1500" rows="3" class="rf-input"></textarea>
+                        </div>
+
+                        <!-- Photo -->
+                        <div data-block="photo">
+                            <span class="rf-label" data-i18n="rfPhoto">يرجى اضافة صوره توضيحية</span>
+                            <input type="file" id="rf-photo" accept="image/*" class="hidden" onchange="onReportPhotoChange(this)">
+                            <div class="flex items-center gap-4 flex-wrap">
+                                <button type="button" onclick="document.getElementById('rf-photo').click()" class="flex items-center gap-3 px-4 py-2.5 rounded-2xl border-2 border-dashed border-corc-blue/50 text-corc-blue dark:text-sky-400 hover:bg-corc-blue/5 text-sm font-bold transition">
+                                    <i class="fa-solid fa-image text-xl"></i><span data-i18n="rfPhotoBtn">اضغط هنا لاضافة الصورة</span>
+                                </button>
+                                <div id="rf-photo-preview" class="hidden relative">
+                                    <img id="rf-photo-img" alt="" class="h-20 w-20 rounded-xl object-cover border border-slate-300 dark:border-slate-600">
+                                    <button type="button" onclick="clearReportPhoto()" class="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-red-600 text-white text-xs flex items-center justify-center shadow"><i class="fa-solid fa-xmark"></i></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Future action (observation only) -->
+                        <div data-block="futureActions">
+                            <span class="rf-label" data-i18n="rfFutureAction">الاجراء المستقبلي الذي تنصح به (ان وجد)</span>
+                            <div id="rf-fut-group" class="rf-check-grid"></div>
+                        </div>
+                        <div data-block="futureDesc">
+                            <label for="rf-fut-desc" class="rf-label" data-i18n="rfFutureDesc">وصف الاجراء المستقبلي المقترح</label>
+                            <textarea id="rf-fut-desc" maxlength="1500" rows="3" class="rf-input"></textarea>
+                        </div>
+
+                        <button type="submit" id="rf-submit" style="order:99" class="mt-2 w-full py-4 rounded-full bg-gradient-to-l from-[#0a44a8] to-[#06183a] hover:brightness-110 text-white font-black text-base shadow-xl shadow-blue-900/25 transition flex items-center justify-center gap-2.5">
+                            <i class="fa-solid fa-paper-plane"></i><span id="rf-submit-label" data-i18n="rfSubmit">ارسال</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- SUCCESS -->
+                <div id="report-success" class="hidden p-9 sm:p-14 text-center">
+                    <div class="mx-auto w-20 h-20 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-4xl mb-5"><i class="fa-solid fa-circle-check"></i></div>
+                    <h3 class="text-2xl font-black text-slate-900 dark:text-white" data-i18n="rfSuccessTitle">تم استلام بلاغك بنجاح</h3>
+                    <p class="mt-3 text-slate-500"><span data-i18n="rfRefNo">رقم البلاغ</span>: <b id="report-success-ref" dir="ltr" class="text-corc-blue dark:text-sky-400"></b></p>
+                    <p id="report-success-mail" class="mt-2 text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto"></p>
+                    <button type="button" onclick="resetReportForm()" class="mt-7 px-7 py-3 rounded-full bg-corc-blue hover:bg-blue-700 text-white font-extrabold text-sm shadow-lg transition flex items-center gap-2 mx-auto">
+                        <i class="fa-solid fa-plus"></i><span data-i18n="rfNewReport">إبلاغ جديد</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <section id="archive-section" class="py-14 reveal">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
@@ -393,6 +537,15 @@
                         <i class="fa-solid fa-newspaper text-rose-400 w-5 text-center"></i>
                         <span data-i18n="tabNews">إدارة الأخبار والفعاليات</span>
                     </button>
+                    <button onclick="switchAdminTab('managers')" id="tab-btn-managers" class="admin-tab-btn flex items-center gap-3 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold text-blue-100 hover:bg-white/10 transition whitespace-nowrap">
+                        <i class="fa-solid fa-user-tie text-sky-300 w-5 text-center"></i>
+                        <span data-i18n="tabManagers">المديرون والإيميلات</span>
+                    </button>
+                    <button onclick="switchAdminTab('reports')" id="tab-btn-reports" class="admin-tab-btn flex items-center gap-3 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold text-blue-100 hover:bg-white/10 transition whitespace-nowrap">
+                        <i class="fa-solid fa-clipboard-list text-orange-300 w-5 text-center"></i>
+                        <span data-i18n="tabReports">البلاغات</span>
+                        <span id="reports-count-badge" class="ms-auto min-w-[1.5rem] h-6 px-1.5 rounded-full bg-corc-red text-white text-[11px] font-black inline-flex items-center justify-center">0</span>
+                    </button>
                     <button onclick="switchAdminTab('branding')" id="tab-btn-branding" class="admin-tab-btn flex items-center gap-3 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold text-blue-100 hover:bg-white/10 transition whitespace-nowrap">
                         <i class="fa-solid fa-image text-emerald-400 w-5 text-center"></i>
                         <span data-i18n="tabBranding">تغيير لوجو الشركه والهوية</span>
@@ -511,6 +664,101 @@
                         </div>
 
                         <div id="admin-news-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+                    </div>
+
+                    <!-- TAB: MANAGERS REGISTRY + EMAIL SETTINGS (admin only) -->
+                    <div id="admin-panel-managers" class="admin-panel hidden space-y-6 animate-fade-in">
+                        <div>
+                            <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">المديرون العامون للمواقع</h1>
+                            <p class="text-xs sm:text-sm text-slate-500">سجّل مدير عام كل موقع (بالهاتف والإيميل). عند وصول بلاغ لموقع معيّن يُرسَل الإيميل تلقائياً لمديره. هذه البيانات لا تظهر في الصفحة الرئيسية.</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                            <div class="xl:col-span-5 space-y-6">
+                                <!-- Add / edit manager -->
+                                <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-lg">
+                                    <h3 id="mgr-form-title" class="font-black text-base text-slate-900 dark:text-white mb-4 flex items-center gap-2"><i class="fa-solid fa-user-plus text-corc-blue"></i> إضافة مدير عام موقع</h3>
+                                    <form id="manager-form" onsubmit="submitManager(event)" class="space-y-3">
+                                        <input type="hidden" id="mgr-id">
+                                        <div><label class="adm-label" for="mgr-name">اسم المدير</label><input id="mgr-name" type="text" required maxlength="80" class="adm-input" placeholder="م. محمد حسن"></div>
+                                        <div><label class="adm-label" for="mgr-location">الموقع / المنطقة التي يديرها</label><input id="mgr-location" type="text" required maxlength="100" class="adm-input" placeholder="المنطقة المركزية"></div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div><label class="adm-label" for="mgr-phone">رقم الهاتف</label><input id="mgr-phone" type="tel" dir="ltr" maxlength="20" class="adm-input" placeholder="01XXXXXXXXX"></div>
+                                            <div><label class="adm-label" for="mgr-email">الإيميل</label><input id="mgr-email" type="email" required dir="ltr" maxlength="120" class="adm-input" placeholder="manager@corc.com.eg"></div>
+                                        </div>
+                                        <div class="flex items-center gap-2 pt-1">
+                                            <button type="submit" class="flex-1 py-2.5 rounded-xl bg-corc-blue hover:bg-blue-700 text-white text-sm font-bold shadow flex items-center justify-center gap-2"><i class="fa-solid fa-floppy-disk"></i><span id="mgr-submit-label">إضافة المدير</span></button>
+                                            <button type="button" id="mgr-cancel-btn" onclick="resetManagerForm()" class="hidden px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-sm font-bold">إلغاء</button>
+                                        </div>
+                                    </form>
+                                </div>
+
+                                <!-- EmailJS settings -->
+                                <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-lg">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                        <h3 class="font-black text-base text-slate-900 dark:text-white flex items-center gap-2"><i class="fa-solid fa-envelope-circle-check text-emerald-500"></i> إعدادات الإرسال التلقائي للإيميل</h3>
+                                        <span id="email-config-badge" class="text-xs font-bold text-amber-600">● غير مفعّل</span>
+                                    </div>
+                                    <details class="mb-4 text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-3.5">
+                                        <summary class="font-bold cursor-pointer text-corc-blue dark:text-sky-400">كيف أفعّل الإرسال؟ (مجاني — EmailJS)</summary>
+                                        <ol class="list-decimal pr-5 mt-2.5 space-y-1.5 leading-relaxed">
+                                            <li>أنشئ حساباً على <a href="https://www.emailjs.com" target="_blank" rel="noopener" class="underline font-bold">emailjs.com</a> ثم من <b>Email Services</b> اربط إيميل الشركة (Gmail / Outlook ...) وانسخ <b>Service ID</b>.</li>
+                                            <li>من <b>Email Templates</b> أنشئ قالباً: <b>To Email</b> = <code dir="ltr">{{to_email}}</code> ، <b>Subject</b> = <code dir="ltr">{{subject}}</code> ، والمحتوى = <code dir="ltr">{{message}}</code> ثم انسخ <b>Template ID</b>.</li>
+                                            <li>من <b>Account</b> انسخ <b>Public Key</b>، والصق الثلاثة هنا واضغط حفظ ثم جرّب رسالة تجريبية.</li>
+                                        </ol>
+                                    </details>
+                                    <form id="email-settings-form" onsubmit="saveEmailSettings(event)" class="space-y-3">
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            <div><label class="adm-label" for="ejs-service">Service ID</label><input id="ejs-service" type="text" dir="ltr" class="adm-input font-mono text-xs" placeholder="service_xxxxxxx"></div>
+                                            <div><label class="adm-label" for="ejs-template">Template ID</label><input id="ejs-template" type="text" dir="ltr" class="adm-input font-mono text-xs" placeholder="template_xxxxxxx"></div>
+                                        </div>
+                                        <div><label class="adm-label" for="ejs-key">Public Key</label><input id="ejs-key" type="text" dir="ltr" class="adm-input font-mono text-xs" placeholder="xxxxxxxxxxxxxxxx"></div>
+                                        <div><label class="adm-label" for="ejs-sender">اسم المرسل (يظهر في الإيميل)</label><input id="ejs-sender" type="text" class="adm-input" placeholder="بوابة السلامة والصحة المهنية - CORC"></div>
+                                        <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow flex items-center justify-center gap-2"><i class="fa-solid fa-floppy-disk"></i> حفظ الإعدادات</button>
+                                    </form>
+                                    <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
+                                        <input id="ejs-test-to" type="email" dir="ltr" class="adm-input flex-1" placeholder="إيميل لاستلام رسالة تجريبية">
+                                        <button type="button" id="ejs-test-btn" onclick="testEmailSettings()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold whitespace-nowrap disabled:opacity-50">إرسال تجريبي</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Managers list -->
+                            <div class="xl:col-span-7 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-lg">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="font-black text-base text-slate-900 dark:text-white flex items-center gap-2"><i class="fa-solid fa-address-book text-corc-blue"></i> المديرون المسجلون</h3>
+                                    <span id="managers-count" class="min-w-[1.75rem] h-7 px-2 rounded-full bg-corc-blue text-white text-xs font-black inline-flex items-center justify-center">0</span>
+                                </div>
+                                <div id="managers-list" class="space-y-3"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TAB: REPORTS (admin only) -->
+                    <div id="admin-panel-reports" class="admin-panel hidden space-y-6 animate-fade-in">
+                        <div class="flex flex-wrap items-end justify-between gap-4">
+                            <div>
+                                <h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">البلاغات الواردة</h1>
+                                <p class="text-xs sm:text-sm text-slate-500">اضغط على أي بلاغ لعرض تفاصيله كاملة وطباعته.</p>
+                            </div>
+                            <div class="flex items-center gap-2 text-center">
+                                <div class="px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"><div id="rep-stat-total" class="text-xl font-black text-corc-blue">0</div><div class="text-[10px] font-bold text-slate-500">الإجمالي</div></div>
+                                <div class="px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"><div id="rep-stat-obs" class="text-xl font-black text-sky-600">0</div><div class="text-[10px] font-bold text-slate-500">ملاحظات</div></div>
+                                <div class="px-4 py-2 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"><div id="rep-stat-nm" class="text-xl font-black text-rose-600">0</div><div class="text-[10px] font-bold text-slate-500">حوادث وشيكة</div></div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <div class="relative flex-1 min-w-[14rem]">
+                                <i class="fa-solid fa-magnifying-glass absolute top-1/2 -translate-y-1/2 right-4 text-slate-400"></i>
+                                <input id="rep-search" type="text" oninput="renderAdminReports()" placeholder="ابحث برقم البلاغ أو الاسم أو الموقع..." class="adm-input pr-11">
+                            </div>
+                            <select id="rep-filter-type" onchange="renderAdminReports()" class="adm-input w-auto">
+                                <option value="all">كل الأنواع</option>
+                                <option value="observation">بطاقات الملاحظة</option>
+                                <option value="nearmiss">الحوادث الوشيكة</option>
+                            </select>
+                        </div>
+                        <div id="admin-reports-list" class="space-y-3"></div>
                     </div>
 
                     <!-- TAB 3: BRANDING & COMPANY LOGO SETTINGS -->
@@ -816,6 +1064,49 @@ service cloud.firestore {
     <!-- ===================================================================== -->
     <!-- APPLICATION LOGIC & MODULAR FIREBASE + SEPARATE ADMIN ENGINE          -->
     <!-- ===================================================================== -->
+    <!-- ============ REPORT DETAIL MODAL (admin) ============ -->
+    <div id="report-detail-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-md flex items-start justify-center p-3 sm:p-6 overflow-y-auto">
+        <div class="bg-slate-100 dark:bg-slate-900 w-full max-w-4xl rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 my-4 animate-slide-up">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+                <h3 class="font-black text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2"><i class="fa-solid fa-clipboard-list text-corc-blue"></i> تفاصيل البلاغ</h3>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="printOpenReport()" class="px-4 py-2 rounded-xl bg-corc-blue hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow"><i class="fa-solid fa-print"></i> طباعة</button>
+                    <button onclick="deleteOpenReport()" class="px-3.5 py-2 rounded-xl bg-red-500/10 text-red-600 hover:bg-red-600 hover:text-white text-xs font-bold transition flex items-center gap-1.5"><i class="fa-solid fa-trash"></i> حذف</button>
+                    <button onclick="closeReportDetail()" class="w-9 h-9 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-red-500 hover:text-white transition flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+            <!-- Email status (not printed) -->
+            <div class="px-5 py-3 flex flex-wrap items-center gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900">
+                <i class="fa-solid fa-envelope text-slate-400"></i>
+                <div id="report-detail-status" class="flex flex-wrap items-center gap-2 flex-1"></div>
+                <button id="report-resend-btn" onclick="resendReportEmail()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"><i class="fa-solid fa-paper-plane"></i> إرسال الإيميل للمدير</button>
+                <button onclick="copyReportLink()" class="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-link"></i> نسخ رابط البلاغ</button>
+                <a id="report-mailto-btn" href="#" class="hidden px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-at"></i> فتح في برنامج البريد</a>
+            </div>
+            <!-- Paper preview: this exact markup is what gets printed -->
+            <div class="p-3 sm:p-6">
+                <div id="report-print-doc" class="print-doc screen-paper" dir="rtl"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ PUBLIC REPORT VIEW (opened from the email link) ============ -->
+    <div id="report-view-page" class="fixed inset-0 z-[70] hidden overflow-y-auto bg-slate-200 dark:bg-slate-950 p-3 sm:p-6">
+        <div class="max-w-4xl mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="font-black text-sm text-slate-700 dark:text-slate-200"><i class="fa-solid fa-clipboard-list text-corc-blue mx-1"></i> بوابة السلامة والصحة المهنية — CORC</span>
+                <div class="flex gap-2">
+                    <button onclick="printSharedReport()" class="px-4 py-2 rounded-xl bg-corc-blue hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow"><i class="fa-solid fa-print"></i> طباعة / حفظ PDF</button>
+                    <button onclick="closeSharedReport()" class="px-4 py-2 rounded-xl bg-slate-300 dark:bg-slate-800 hover:bg-red-500 hover:text-white text-xs font-bold transition flex items-center gap-1.5"><i class="fa-solid fa-xmark"></i> إغلاق</button>
+                </div>
+            </div>
+            <div id="report-view-doc" class="print-doc screen-paper" dir="rtl"></div>
+        </div>
+    </div>
+
+    <!-- Print target (filled right before window.print) -->
+    <div id="print-root"></div>
+
     <!-- Firebase SDK (ES module). Exposes the SDK functions globally so the classic scripts below can use them.
          Kept inline on purpose: external module files are blocked when opening index.html via file:// -->
     <script type="module">
@@ -839,6 +1130,10 @@ service cloud.firestore {
     <script src="js/10-admin-crud.js"></script>
     <script src="js/11-file-viewer.js"></script>
     <script src="js/12-news.js"></script>
-    <script src="js/13-main.js"></script>
+    <script src="js/13-managers.js"></script>
+    <script src="js/14-reports-public.js"></script>
+    <script src="js/15-reports-admin.js"></script>
+    <script src="js/16-main.js"></script>
+    <script src="js/17-report-view.js"></script>
 </body>
 </html>

@@ -22,6 +22,7 @@ window.submitAdminLogin = function(e) {
 
 window.logoutAdmin = function() {
     state.isAdmin = false;
+    stopReportsListener();
     navigateToPublic();
     showToast(state.lang === 'ar' ? 'تم تسجيل الخروج بنجاح' : 'Logged out successfully', 'info');
 };

@@ -31,10 +31,11 @@ function saveLocalCache() {
     safeLocalSet('corc_hse_folders', JSON.stringify(state.folders));
     safeLocalSet('corc_hse_files', JSON.stringify(state.files.map(f => {
         const c = { ...f };
-        delete c.dataUrl; delete c.objectUrl; delete c.fileBlob; delete c._pending;
+        delete c.dataUrl; delete c.objectUrl; delete c.fileBlob; delete c._pending; delete c._loading;
         return c;
     })));
     safeLocalSet('corc_hse_news', JSON.stringify(state.news));
+    safeLocalSet('corc_hse_managers', JSON.stringify(state.managers));
 }
 
 function loadLocalCache() {
@@ -45,6 +46,10 @@ function loadLocalCache() {
         if (fo) state.folders = JSON.parse(fo);
         if (fi) state.files = JSON.parse(fi);
         if (ne) state.news = JSON.parse(ne);
+        const mg = localStorage.getItem('corc_hse_managers');
+        if (mg) state.managers = JSON.parse(mg);
+        const ec = localStorage.getItem('corc_emailjs_cfg');
+        if (ec) state.emailCfg = { ...state.emailCfg, ...JSON.parse(ec) };
         if (!state.folders.find(f => f.id === state.selectedFolderId)) state.selectedFolderId = state.folders[0]?.id || null;
     } catch (e) { console.warn('Local cache read skipped:', e); }
 }
@@ -209,6 +214,21 @@ async function initFirebase(customConfig = null) {
                     .sort((x, y) => String(y.date).localeCompare(String(x.date)) || String(y.id).localeCompare(String(x.id)));
             });
 
+        listen('hse_managers',
+            () => state.managers.forEach(m => syncManagerToCloud(m)),
+            snap => {
+                state.managers = snap.docs.map(d => d.data())
+                    .sort((x, y) => String(x.createdAt || '').localeCompare(String(y.createdAt || '')));
+            });
+
+        cloudUnsubs.push(onSnapshot(doc(db, ...CLOUD_BASE(), 'hse_settings', 'emailjs'), (snap) => {
+            if (snap.exists()) {
+                state.emailCfg = { ...state.emailCfg, ...snap.data() };
+                try { localStorage.setItem('corc_emailjs_cfg', JSON.stringify(state.emailCfg)); } catch (_) {}
+                if (state.isAdmin) renderEmailSettingsForm();
+            }
+        }, onErr));
+
         cloudUnsubs.push(onSnapshot(doc(db, ...CLOUD_BASE(), 'hse_settings', 'branding'), (snap) => {
             if (snap.exists() && snap.data().logo) {
                 state.companyLogo = snap.data().logo;
@@ -252,6 +272,23 @@ async function deleteNewsFromCloud(newsId) {
     return cloudDelete('hse_news', newsId);
 }
 
+async function syncManagerToCloud(mgr) {
+    saveLocalCache();
+    if (!cloudReady()) return false;
+    return cloudSet('hse_managers', mgr.id, mgr);
+}
+
+async function deleteManagerFromCloud(id) {
+    saveLocalCache();
+    if (!cloudReady()) return false;
+    return cloudDelete('hse_managers', id);
+}
+
+async function syncEmailSettingsToCloud() {
+    if (!cloudReady()) return false;
+    return cloudSet('hse_settings', 'emailjs', { ...state.emailCfg, updatedAt: new Date().toISOString() });
+}
+
 async function syncBrandingToCloud() {
     if (!cloudReady()) return false;
     if (String(state.companyLogo).length > 950000) {
@@ -269,18 +306,15 @@ async function syncFileToCloud(file) {
     if (typeof file.content === 'string') meta.content = file.content;
     const data = file.dataUrl;
     if (typeof data === 'string' && data.length > 0) {
-        if (data.length <= FILE_CHUNK_SIZE) {
-            meta.dataUrl = data;
-        } else {
-            const n = Math.ceil(data.length / FILE_CHUNK_SIZE);
-            meta.chunks = n;
-            for (let i = 0; i < n; i++) {
-                const ok = await cloudSet('hse_filechunks', `${file.id}__${i}`, {
-                    fileId: file.id, index: i, data: data.slice(i * FILE_CHUNK_SIZE, (i + 1) * FILE_CHUNK_SIZE)
-                });
-                if (!ok) return false;
-            }
-        }
+        // دايماً في chunks (حتى الملف الصغير) عشان مستند hse_files يفضل خفيف
+        // والـ listener اللحظي ما يحمّلش محتوى كل الملفات مع فتح الصفحة
+        const n = Math.ceil(data.length / FILE_CHUNK_SIZE);
+        meta.chunks = n;
+        const results = await Promise.all(Array.from({ length: n }, (_, i) =>
+            cloudSet('hse_filechunks', `${file.id}__${i}`, {
+                fileId: file.id, index: i, data: data.slice(i * FILE_CHUNK_SIZE, (i + 1) * FILE_CHUNK_SIZE)
+            })));
+        if (results.some(r => !r)) return false;
     }
     const ok = await cloudSet('hse_files', file.id, meta);
     if (ok) {
@@ -314,13 +348,13 @@ async function ensureFileData(file) {
     if (!snap.exists()) throw new Error('file not found in cloud');
     const m = snap.data();
     if (m.dataUrl) { file.dataUrl = m.dataUrl; return; }
-    let out = '';
-    for (let i = 0; i < (m.chunks || 0); i++) {
-        const d = await getDoc(doc(db, ...CLOUD_BASE(), 'hse_filechunks', `${file.id}__${i}`));
-        if (!d.exists()) throw new Error('missing chunk ' + i);
-        out += d.data().data;
-    }
-    file.dataUrl = out;
+    // جلب كل الأجزاء بالتوازي بدل واحد ورا التاني
+    const parts = await Promise.all(Array.from({ length: m.chunks || 0 }, (_, i) =>
+        getDoc(doc(db, ...CLOUD_BASE(), 'hse_filechunks', `${file.id}__${i}`)).then(d => {
+            if (!d.exists()) throw new Error('missing chunk ' + i);
+            return d.data().data;
+        })));
+    file.dataUrl = parts.join('');
 }
 
 function dataUrlToBlob(du) {
@@ -334,12 +368,18 @@ function dataUrlToBlob(du) {
 
 async function prepareFileForViewer(file) {
     if (file.objectUrl || file.content) return;
-    await ensureFileData(file);
-    if (file.dataUrl) {
-        const blob = dataUrlToBlob(file.dataUrl);
-        file.fileBlob = blob;
-        file.objectUrl = URL.createObjectURL(blob);
+    // لو المستخدم فتح نفس الملف مرتين بسرعة ما نحمّلوش مرتين
+    if (!file._loading) {
+        file._loading = (async () => {
+            await ensureFileData(file);
+            if (file.dataUrl) {
+                const blob = dataUrlToBlob(file.dataUrl);
+                file.fileBlob = blob;
+                file.objectUrl = URL.createObjectURL(blob);
+            }
+        })().finally(() => { file._loading = null; });
     }
+    await file._loading;
 }
 
 // ضغط الصور قبل الرفع حتى لا تتخطى حد 1MB للمستند
@@ -374,6 +414,7 @@ window.syncAllLocalToFirebase = async function() {
     for (const f of state.folders) allOk = (await syncFolderToCloud(f)) && allOk;
     for (const f of state.files) allOk = (await syncFileToCloud(f)) && allOk;
     for (const n of state.news) allOk = (await syncNewsToCloud(n)) && allOk;
+    for (const m of state.managers) allOk = (await syncManagerToCloud(m)) && allOk;
     allOk = (await syncBrandingToCloud()) && allOk;
     if (allOk) showToast('تمت مزامنة كافة المجلدات والملفات والأخبار والشعار مع Firebase بنجاح!', 'success');
 };

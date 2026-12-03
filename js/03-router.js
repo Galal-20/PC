@@ -82,8 +82,10 @@ function updateRouteViews() {
         renderPublicArchiveTree();
         renderPublicFolderContents();
         renderPublicNews();
+        renderReportLocations();
     }
     applyCompanyLogoToDOM();
+    if (typeof refreshSharedReport === 'function') refreshSharedReport();
 }
 
 window.switchAdminTab = function(tabName) {
@@ -99,6 +101,7 @@ window.switchAdminTab = function(tabName) {
     activeBtn.classList.remove('text-blue-100', 'hover:bg-white/10');
     activeBtn.classList.add('bg-corc-blue', 'text-white', 'shadow');
 
+    if (tabName === 'managers') renderEmailSettingsForm();
     renderAdminWorkspace();
 };
 
@@ -107,4 +110,7 @@ function renderAdminWorkspace() {
     renderAdminArchiveTree();
     renderAdminFolderContents();
     renderAdminNewsList();
+    ensureReportsListener();
+    renderAdminManagers();
+    renderAdminReports();
 }

@@ -7,6 +7,7 @@ function applyCompanyLogoToDOM() {
     document.querySelectorAll('[data-company-logo]').forEach(img => {
         img.src = state.companyLogo;
     });
+    if (typeof refreshSharedReport === 'function') refreshSharedReport();
 }
 
 window.handleLogoFileUpload = function(event) {

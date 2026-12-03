@@ -94,3 +94,9 @@ const state = {
         }
     ]
 };
+
+// --- Reporting feature (managers registry, submitted reports, email settings) ---
+state.managers = [];     // [{id, name, phone, email, location}]  (يظهروا في الأدمن فقط)
+state.reports = [];      // تُحمَّل من السحابة عند دخول الأدمن فقط
+state.reportType = 'observation';
+state.emailCfg = { serviceId: '', templateId: '', publicKey: '', senderName: '' };
