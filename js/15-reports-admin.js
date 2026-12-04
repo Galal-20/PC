@@ -6,7 +6,8 @@
 let reportsListenDb = null;
 let reportsUnsub = null;
 state.openReportId = null;
-let pendingDeepLinkReport = new URLSearchParams(window.location.search).get('report');   // رابط البلاغ القادم من الإيميل
+const _qp = new URLSearchParams(window.location.search);
+let pendingDeepLinkReport = _qp.get('admin') === 'true' ? _qp.get('report') : null;   // فتح بلاغ مباشرة من لوحة الأدمن
 
 // البلاغات تُقرأ من السحابة فقط عند دخول الأدمن (الزائر العادي لا يحمّلها)
 function ensureReportsListener() {
@@ -17,6 +18,7 @@ function ensureReportsListener() {
     reportsUnsub = onSnapshot(collection(db, ...CLOUD_BASE(), 'hse_reports'), (snap) => {
         state.reports = snap.docs.map(d => d.data())
             .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        state.reports.forEach(r => { if (!r.accessKey && generatedReportKeys[r.id]) r.accessKey = generatedReportKeys[r.id]; });
         if (!state.isAdmin) return;
         renderAdminReports();
         renderAdminStats();
@@ -174,9 +176,25 @@ function buildReportDoc(r) {
 
 function getOpenReport() { return state.reports.find(r => r.id === state.openReportId); }
 
+// البلاغات القديمة (قبل إضافة الرابط العام) ليس لها مفتاح: ننشئ واحداً ونحفظه عند أول استخدام للرابط
+async function ensureReportKey(r) {
+    if (r.accessKey) return;
+    generatedReportKeys[r.id] = generatedReportKeys[r.id] || genAccessKey();
+    r.accessKey = generatedReportKeys[r.id];
+    if (cloudReady()) await cloudSet('hse_reports', r.id, { accessKey: r.accessKey }, { merge: true });
+}
+
+window.printReportDoc = function(docEl) {
+    const root = document.getElementById('print-root');
+    if (!docEl || !root) return;
+    root.innerHTML = `<div class="print-doc" dir="rtl">${docEl.innerHTML}</div>`;
+    window.print();
+};
+
 function renderReportDetail() {
     const r = getOpenReport();
     if (!r) return;
+    ensureReportKey(r);
     document.getElementById('report-print-doc').innerHTML = buildReportDoc(r);
 
     const st = statusOf(r);
@@ -222,6 +240,7 @@ function copyText(text) {
 }
 window.copyReportLink = async function() {
     const r = getOpenReport();
+    if (r) await ensureReportKey(r);
     const ok = r ? await copyText(buildReportLink(r)) : false;
     showToast(ok ? 'تم نسخ رابط البلاغ' : 'تعذّر النسخ — حدّد الرابط وانسخه يدوياً', ok ? 'success' : 'error');
 };
@@ -246,11 +265,7 @@ window.closeReportDetail = function() {
 };
 
 window.printOpenReport = function() {
-    const doc = document.getElementById('report-print-doc');
-    const root = document.getElementById('print-root');
-    if (!doc || !root) return;
-    root.innerHTML = `<div class="print-doc" dir="rtl">${doc.innerHTML}</div>`;
-    window.print();
+    printReportDoc(document.getElementById('report-print-doc'));
 };
 window.addEventListener('afterprint', () => {
     const root = document.getElementById('print-root');
@@ -262,6 +277,7 @@ window.resendReportEmail = async function() {
     if (!r || !state.isAdmin) return;
     const btn = document.getElementById('report-resend-btn');
     btn.disabled = true;
+    await ensureReportKey(r);
     const mail = await sendReportEmail(r);
     btn.disabled = false;
 

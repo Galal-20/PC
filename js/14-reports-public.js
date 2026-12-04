@@ -156,6 +156,7 @@ function collectReport() {
         name: val('rf-name'),
         job: val('rf-job'),
         employeeId: val('rf-empid'),
+        accessKey: genAccessKey(),
         phone: isObs ? val('rf-phone') : '',
         classification: checks('classification'),
         location,
@@ -172,12 +173,19 @@ function collectReport() {
     };
 }
 
-// ---------- رابط البلاغ (يفتح البلاغ كاملاً في لوحة الأدمن بعد تسجيل الدخول) ----------
+// ---------- رابط البلاغ (صفحة عرض عامة بدون كلمة مرور — محميّة بمفتاح عشوائي داخل الرابط) ----------
+const generatedReportKeys = {};   // مفاتيح أُنشئت محلياً لبلاغات قديمة (لحين وصولها من السحابة)
+function genAccessKey() {
+    const a = new Uint8Array(16);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+}
 function buildReportLink(r) {
     try {
+        const key = r.accessKey || generatedReportKeys[r.id] || '';
         const u = new URL(window.location.href);
         u.hash = '';
-        u.search = '?admin=true&report=' + encodeURIComponent(r.id);
+        u.search = '?report=' + encodeURIComponent(r.id) + (key ? '&k=' + encodeURIComponent(key) : '');
         return u.toString();
     } catch (_) { return ''; }
 }

@@ -474,6 +474,43 @@
     <!-- VIEW 2: DEDICATED SEPARATE ADMIN PORTAL (HIDDEN FROM PUBLIC USERS)    -->
     <!-- Accessible via #admin, Ctrl+Shift+A, or 5 rapid clicks on the logo    -->
     <!-- ===================================================================== -->
+    <!-- ============ PUBLIC REPORT VIEWER (opened from the e-mail link: read-only, no password) ============ -->
+    <div id="public-report-view" class="hidden min-h-screen bg-slate-100 dark:bg-slate-950">
+        <header class="sticky top-0 z-30 bg-gradient-to-l from-[#0b1b34] to-[#0a3d91] text-white shadow-lg">
+            <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <img data-company-logo src="logo.jpeg" alt="CORC" class="h-10 w-10 rounded-xl object-cover bg-white/10" onerror="this.style.display='none'">
+                    <div>
+                        <div class="font-extrabold text-sm sm:text-base">شركة القاهرة لتكرير البترول — بلاغ سلامة</div>
+                        <div class="text-[11px] text-blue-200" dir="ltr" id="pr-ref"></div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="pr-print-btn" onclick="printPublicReport()" class="hidden px-4 py-2 rounded-xl bg-white text-corc-navy text-xs font-extrabold flex items-center gap-1.5 shadow"><i class="fa-solid fa-print"></i> طباعة</button>
+                    <a href="." onclick="window.location.href=window.location.pathname; return false;" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-house"></i> الموقع الرئيسي</a>
+                </div>
+            </div>
+        </header>
+        <main class="max-w-4xl mx-auto p-3 sm:p-6">
+            <div id="pr-loading" class="text-center py-24 text-slate-500">
+                <i class="fa-solid fa-circle-notch fa-spin text-3xl text-corc-blue mb-4"></i>
+                <p class="font-bold text-sm">جارٍ تحميل البلاغ...</p>
+            </div>
+            <div id="pr-invalid" class="hidden text-center py-20 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800">
+                <i class="fa-solid fa-link-slash text-4xl text-rose-500 mb-4"></i>
+                <p class="font-black text-lg text-slate-900 dark:text-white">الرابط غير صالح أو البلاغ غير موجود</p>
+                <p class="text-sm text-slate-500 mt-2">تأكد من نسخ الرابط كاملاً من الإيميل، أو اطلب إعادة إرساله من إدارة السلامة.</p>
+            </div>
+            <div id="pr-error" class="hidden text-center py-20 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800">
+                <i class="fa-solid fa-wifi text-4xl text-amber-500 mb-4"></i>
+                <p class="font-black text-lg text-slate-900 dark:text-white">تعذّر تحميل البلاغ</p>
+                <p class="text-sm text-slate-500 mt-2">تحقق من اتصال الإنترنت ثم أعد المحاولة.</p>
+                <button onclick="retryPublicReport()" class="mt-5 px-6 py-2.5 rounded-xl bg-corc-blue hover:bg-blue-700 text-white text-sm font-bold"><i class="fa-solid fa-rotate"></i> إعادة المحاولة</button>
+            </div>
+            <div id="pr-doc" class="print-doc screen-paper hidden" dir="rtl"></div>
+        </main>
+    </div>
+
     <div id="admin-portal-view" class="hidden min-h-screen bg-slate-100 dark:bg-slate-950 flex flex-col">
         
         <!-- 2A. ADMIN LOGIN SCREEN (Shown when accessing #admin while logged out) -->
@@ -1183,7 +1220,7 @@ service cloud.firestore {
                 <summary class="cursor-pointer font-bold text-corc-blue dark:text-sky-400 select-none">معاينة الإيميل ورابط البلاغ</summary>
                 <div class="mt-3 space-y-3">
                     <div>
-                        <div class="font-bold text-slate-500 mb-1">رابط البلاغ (يفتحه الأدمن بعد تسجيل الدخول)</div>
+                        <div class="font-bold text-slate-500 mb-1">رابط البلاغ (صفحة عرض فقط — يفتح بدون كلمة مرور لأي شخص معه الرابط)</div>
                         <div class="flex items-center gap-2">
                             <input id="report-link-input" readonly dir="ltr" class="adm-input flex-1 text-xs font-mono" onfocus="this.select()">
                             <button type="button" onclick="copyReportLink()" class="px-3 py-2 rounded-xl bg-corc-blue hover:bg-blue-700 text-white font-bold whitespace-nowrap"><i class="fa-solid fa-link"></i> نسخ الرابط</button>
@@ -1234,6 +1271,7 @@ service cloud.firestore {
     <script src="js/15-reports-admin.js"></script>
     <script src="js/16-xlsx-writer.js"></script>
     <script src="js/17-stats.js"></script>
-    <script src="js/18-main.js"></script>
+    <script src="js/18-public-report.js"></script>
+    <script src="js/19-main.js"></script>
 </body>
 </html>

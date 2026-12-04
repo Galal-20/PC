@@ -51,6 +51,8 @@ function checkInitialRoute() {
     const params = new URLSearchParams(window.location.search);
     if (hash === '#admin' || hash === '#/admin' || params.get('admin') === 'true') {
         state.currentRoute = 'admin';
+    } else if (params.get('report')) {
+        state.currentRoute = 'report';     // رابط البلاغ القادم من الإيميل (صفحة عرض عامة)
     } else {
         state.currentRoute = 'public';
     }
@@ -64,6 +66,18 @@ function updateRouteViews() {
     const adminView = document.getElementById('admin-portal-view');
     const loginScreen = document.getElementById('admin-login-screen');
     const dashboardScreen = document.getElementById('admin-dashboard-screen');
+    const reportView = document.getElementById('public-report-view');
+
+    if (state.currentRoute === 'report') {
+        publicView.classList.add('hidden');
+        adminView.classList.add('hidden');
+        reportView.classList.remove('hidden');
+        startPublicReportLoad();
+        renderPublicReportView();
+        applyCompanyLogoToDOM();
+        return;
+    }
+    reportView.classList.add('hidden');
 
     if (state.currentRoute === 'admin') {
         publicView.classList.add('hidden');
