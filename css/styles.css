@@ -122,3 +122,19 @@ select.rf-input { appearance:none; -webkit-appearance:none; cursor:pointer; }
 .rf-chev { transition:transform .3s; font-size:.7rem; opacity:.85; }
 .rf-chev.open { transform:rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .rf-collapse, .rf-chev { transition:none; } }
+
+/* ---- Excel viewer (spreadsheet grid) ---- */
+.xl-grid { border-collapse:collapse; font-size:.82rem; color:#0f172a; background:#fff; min-width:100%; }
+.dark .xl-grid { background:#0f172a; color:#e2e8f0; }
+.xl-grid td, .xl-grid th { border:1px solid #d4d4d8; padding:.25rem .6rem; white-space:nowrap; max-width:22rem; overflow:hidden; text-overflow:ellipsis; }
+.dark .xl-grid td, .dark .xl-grid th { border-color:#334155; }
+.xl-grid th { background:#f1f3f4; font-weight:700; color:#475569; text-align:center; font-size:.75rem; }
+.dark .xl-grid th { background:#1e293b; color:#94a3b8; }
+.xl-grid thead th { position:sticky; top:0; z-index:2; }
+.xl-grid .xl-rowh { position:sticky; left:0; z-index:1; min-width:2.5rem; }
+.xl-grid .xl-corner { left:0; z-index:3; }
+.xl-tab { padding:.3rem .9rem; border-radius:.4rem; font-size:.78rem; font-weight:700; background:transparent; color:#475569; white-space:nowrap; }
+.dark .xl-tab { color:#94a3b8; }
+.xl-tab:hover { background:rgba(15,23,42,.08); }
+.xl-tab-active, .xl-tab-active:hover { background:#fff; color:#107c41; box-shadow:0 1px 2px rgba(0,0,0,.2); border-bottom:2px solid #107c41; }
+.dark .xl-tab-active { background:#0f172a; color:#34d399; }

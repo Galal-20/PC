@@ -131,6 +131,18 @@ window.openFileViewer = async function(fileId) {
         }
     }
 
+    // 3b. Excel (.xlsx / .xls) Rendering as a spreadsheet grid via SheetJS
+    if ((ext === 'xlsx' || ext === 'xls') && file.fileBlob) {
+        try {
+            await renderExcelInViewer(file, area);
+            return;
+        } catch (err) {
+            console.warn('Excel render failed:', err);
+            area.innerHTML = `<div class="text-center p-6"><p class="text-sm font-bold text-red-600">تعذر عرض ملف Excel — يمكنك تحميله وفتحه في Excel</p></div>`;
+            return;
+        }
+    }
+
     // 4. Plain Text / CSV / Markdown or Sample Document Rendering
     if (file.content) {
         area.innerHTML = `
@@ -150,5 +162,69 @@ window.openFileViewer = async function(fileId) {
         reader.readAsText(file.fileBlob);
     }
 };
+
+// ---------- عرض ملفات Excel بشكل جدول (SheetJS يتحمّل عند أول فتح فقط) ----------
+const SHEETJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+let sheetJsPromise = null;
+function loadSheetJS() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (!sheetJsPromise) sheetJsPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = SHEETJS_URL;
+        s.onload = () => window.XLSX ? resolve(window.XLSX) : reject(new Error('XLSX missing'));
+        s.onerror = () => { sheetJsPromise = null; reject(new Error('SheetJS failed to load')); };
+        document.head.appendChild(s);
+    });
+    return sheetJsPromise;
+}
+
+function xlColName(i) { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; }
+
+const XL_MAX_ROWS = 2000, XL_MAX_COLS = 60;
+function buildSheetTable(XLSX, ws) {
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: true });
+    if (!rows.length) return '<div class="p-6 text-sm font-bold text-slate-500">الورقة فارغة</div>';
+    const total = rows.length;
+    const shown = rows.slice(0, XL_MAX_ROWS);
+    const cols = Math.min(XL_MAX_COLS, Math.max(1, ...shown.map(r => r.length)));
+    let h = '<table class="xl-grid"><thead><tr><th class="xl-corner"></th>';
+    for (let c = 0; c < cols; c++) h += `<th class="xl-colh">${xlColName(c)}</th>`;
+    h += '</tr></thead><tbody>';
+    shown.forEach((r, i) => {
+        h += `<tr><th class="xl-rowh">${i + 1}</th>`;
+        for (let c = 0; c < cols; c++) h += `<td dir="auto">${esc(r[c] == null ? '' : String(r[c]))}</td>`;
+        h += '</tr>';
+    });
+    h += '</tbody></table>';
+    if (total > XL_MAX_ROWS) h += `<div class="p-3 text-xs font-bold text-amber-600">تم عرض أول ${XL_MAX_ROWS} صف من ${total} — حمّل الملف لرؤية الباقي</div>`;
+    return h;
+}
+
+async function renderExcelInViewer(file, area) {
+    const [XLSX, buf] = await Promise.all([loadSheetJS(), file.fileBlob.arrayBuffer()]);
+    const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+    const names = wb.SheetNames;
+    if (!names.length) throw new Error('no sheets');
+    area.innerHTML = `
+        <div class="w-full h-full flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden" dir="ltr">
+            <div id="xl-scroll" class="flex-1 overflow-auto"></div>
+            <div id="xl-tabs" class="flex gap-1 px-2 py-1.5 border-t border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 overflow-x-auto shrink-0"></div>
+        </div>`;
+    const scroll = area.querySelector('#xl-scroll'), tabs = area.querySelector('#xl-tabs');
+    const show = (idx) => {
+        scroll.innerHTML = buildSheetTable(XLSX, wb.Sheets[names[idx]]);
+        scroll.scrollTo(0, 0);
+        [...tabs.children].forEach((b, i) => b.classList.toggle('xl-tab-active', i === idx));
+    };
+    names.forEach((n, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'xl-tab';
+        b.textContent = n;
+        b.onclick = () => show(i);
+        tabs.appendChild(b);
+    });
+    show(0);
+}
 
 window.closeViewerModal = () => closeModal('viewer-modal');
