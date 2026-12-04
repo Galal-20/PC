@@ -299,29 +299,42 @@ async function syncBrandingToCloud() {
 }
 
 // رفع ملف: المحتوى الصغير داخل المستند، والكبير يتقسم لأجزاء في hse_filechunks
-async function syncFileToCloud(file) {
+async function syncFileToCloud(file, onProgress) {
     saveLocalCache();
+    const report = (frac) => { if (onProgress) { try { onProgress(Math.max(0, Math.min(1, frac))); } catch (_) {} } };
     if (!cloudReady()) return false;
     const meta = { id: file.id, folderId: file.folderId, name: file.name, type: file.type || '', size: file.size || '', date: file.date || '', chunks: 0 };
     if (typeof file.content === 'string') meta.content = file.content;
     const data = file.dataUrl;
+    report(0);
     if (typeof data === 'string' && data.length > 0) {
         if (data.length <= FILE_CHUNK_SIZE) {
             meta.dataUrl = data;
         } else {
             const n = Math.ceil(data.length / FILE_CHUNK_SIZE);
             meta.chunks = n;
-            for (let i = 0; i < n; i++) {
-                const ok = await cloudSet('hse_filechunks', `${file.id}__${i}`, {
-                    fileId: file.id, index: i, data: data.slice(i * FILE_CHUNK_SIZE, (i + 1) * FILE_CHUNK_SIZE)
-                });
-                if (!ok) return false;
-            }
+            // رفع الأجزاء بالتوازي (4 في المرة) مع تحديث نسبة التقدم؛ الملف ما يظهر للباقي إلا بعد اكتمال كل الأجزاء
+            let next = 0, done = 0, failed = false;
+            const worker = async () => {
+                while (!failed) {
+                    const i = next++;
+                    if (i >= n) return;
+                    const ok = await cloudSet('hse_filechunks', `${file.id}__${i}`, {
+                        fileId: file.id, index: i, data: data.slice(i * FILE_CHUNK_SIZE, (i + 1) * FILE_CHUNK_SIZE)
+                    });
+                    if (!ok) { failed = true; return; }
+                    done++;
+                    report(done / n * 0.97);
+                }
+            };
+            await Promise.all(Array.from({ length: Math.min(4, n) }, worker));
+            if (failed) return false;
         }
     }
     const ok = await cloudSet('hse_files', file.id, meta);
     if (ok) {
         file._pending = false;
+        report(1);
         setCloudStatus(`● متصل سحابياً بمشروع: ${db.app.options.projectId} — آخر حفظ ناجح ✓`, true);
     }
     return ok;

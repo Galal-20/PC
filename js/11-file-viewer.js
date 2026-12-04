@@ -3,6 +3,80 @@
 // -----------------------------------------------------------------
 // 11. FILE UPLOAD & IN-BROWSER DOCUMENT READER (PDF, DOCX, IMG, TXT)
 // -----------------------------------------------------------------
+// ---------- لوحة تقدّم الرفع ----------
+const uploadJobs = new Map();   // id -> { name, pct, status: 'reading'|'uploading'|'done'|'error', file }
+function activeUploads() { return [...uploadJobs.values()].filter(j => j.status === 'reading' || j.status === 'uploading').length; }
+
+function renderUploadPanel() {
+    let panel = document.getElementById('upload-progress-panel');
+    if (!uploadJobs.size) { if (panel) panel.remove(); return; }
+    if (!panel) {
+        panel = document.createElement('div');
+        panel.id = 'upload-progress-panel';
+        panel.dir = 'rtl';
+        panel.className = 'fixed bottom-4 left-4 z-[9999] w-[min(92vw,22rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden';
+        document.body.appendChild(panel);
+    }
+    const busy = activeUploads();
+    const rows = [...uploadJobs.entries()].map(([id, j]) => {
+        const done = j.status === 'done', err = j.status === 'error';
+        const color = err ? 'bg-red-500' : done ? 'bg-emerald-500' : 'bg-corc-blue';
+        const label = err ? 'فشل الرفع' : done ? 'تم الرفع ✓' : j.status === 'reading' ? 'جاري قراءة الملف…' : 'جاري الرفع… ' + j.pct + '%';
+        return `<div class="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 first:border-t-0">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" dir="auto" title="${esc(j.name)}">${esc(j.name)}</span>
+                <span class="text-[11px] font-bold shrink-0 ${err ? 'text-red-600' : done ? 'text-emerald-600' : 'text-slate-500'}">${label}</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${j.pct}">
+                <div class="${color} h-full rounded-full transition-all duration-300" style="width:${err ? 100 : j.pct}%"></div>
+            </div>
+            ${err ? `<button type="button" onclick="retryUpload('${id}')" class="mt-1.5 text-[11px] font-bold text-corc-blue hover:underline">إعادة المحاولة</button>` : ''}
+        </div>`;
+    }).join('');
+    panel.innerHTML = `<div class="flex items-center justify-between px-4 py-2.5 bg-slate-100 dark:bg-slate-800">
+            <span class="text-xs font-black text-slate-800 dark:text-white"><i class="fa-solid fa-cloud-arrow-up ml-1.5"></i>${busy ? `رفع الملفات (${busy})` : 'اكتمل الرفع'}</span>
+            <button type="button" onclick="dismissUploadPanel()" class="text-slate-500 hover:text-slate-800 dark:hover:text-white text-sm" aria-label="إغلاق" ${busy ? 'disabled style="opacity:.4;cursor:not-allowed"' : ''}><i class="fa-solid fa-xmark"></i></button>
+        </div>${rows}`;
+}
+
+window.dismissUploadPanel = function() {
+    if (activeUploads()) return;
+    uploadJobs.clear();
+    renderUploadPanel();
+};
+
+window.addEventListener('beforeunload', (e) => {
+    if (activeUploads()) { e.preventDefault(); e.returnValue = ''; }
+});
+
+async function runUpload(fileObj) {
+    const job = uploadJobs.get(fileObj.id);
+    job.status = 'uploading';
+    job.pct = 10;
+    renderUploadPanel();
+    const ok = await syncFileToCloud(fileObj, (frac) => {
+        job.pct = 10 + Math.round(frac * 90);
+        renderUploadPanel();
+    });
+    job.status = ok ? 'done' : 'error';
+    job.pct = ok ? 100 : job.pct;
+    renderUploadPanel();
+    if (ok) renderAdminWorkspace();
+    if (!activeUploads()) {
+        const all = [...uploadJobs.values()];
+        const okN = all.filter(j => j.status === 'done').length;
+        if (okN) showToast(state.lang === 'ar' ? `تم رفع ${okN} ملف بنجاح` : `Uploaded ${okN} file(s)`, 'success');
+        if (all.some(j => j.status === 'done') && !all.some(j => j.status === 'error')) setTimeout(() => { if (!activeUploads() && ![...uploadJobs.values()].some(j => j.status === 'error')) { uploadJobs.clear(); renderUploadPanel(); } }, 4000);
+    }
+    return ok;
+}
+
+window.retryUpload = function(id) {
+    const job = uploadJobs.get(id);
+    if (!job || job.status !== 'error') return;
+    runUpload(job.file);
+};
+
 window.handleFileUpload = function(event) {
     if (!state.isAdmin) return;
     const uploadedFiles = Array.from(event.target.files || []);
@@ -30,17 +104,27 @@ window.handleFileUpload = function(event) {
         };
 
         state.files.unshift(newFileObj);
+        uploadJobs.set(newFileObj.id, { name: file.name, pct: 0, status: 'reading', file: newFileObj });
 
-        // قراءة المحتوى ثم رفعه لـ Firebase (كان ناقص تماماً: الملفات ما كانتش بتترفع للسحابة)
+        // قراءة المحتوى ثم رفعه لـ Firebase مع شريط تقدّم
         const fr = new FileReader();
-        fr.onload = () => { newFileObj.dataUrl = fr.result; syncFileToCloud(newFileObj); };
-        fr.onerror = () => showToast('تعذر قراءة الملف ' + file.name, 'error');
+        fr.onprogress = (e) => {
+            const j = uploadJobs.get(newFileObj.id);
+            if (j && e.lengthComputable) { j.pct = Math.round(e.loaded / e.total * 10); renderUploadPanel(); }
+        };
+        fr.onload = () => { newFileObj.dataUrl = fr.result; runUpload(newFileObj); };
+        fr.onerror = () => {
+            const j = uploadJobs.get(newFileObj.id);
+            if (j) j.status = 'error';
+            renderUploadPanel();
+            showToast('تعذر قراءة الملف ' + file.name, 'error');
+        };
         fr.readAsDataURL(file);
     });
 
     event.target.value = '';
+    renderUploadPanel();
     renderAdminWorkspace();
-    showToast(state.lang === 'ar' ? `تم رفع ${uploadedFiles.length} ملف بنجاح` : `Uploaded ${uploadedFiles.length} file(s)`, 'success');
 };
 
 // Drag & Drop Support on Dropzone
