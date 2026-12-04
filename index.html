@@ -203,16 +203,17 @@
                         <!-- Name + Job -->
                         <div data-block="identity" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
+                                <label for="rf-empid" class="rf-label" data-i18n="rfEmpId">الرقم الوظيفي</label>
+                                <input id="rf-empid" type="text" required maxlength="20" dir="ltr" autocomplete="off" class="rf-input" placeholder="مثال: 12345" data-i18n-placeholder="rfPhEmpId" oninput="onReportEmpIdInput(this)" onchange="onReportEmpIdInput(this, true)">
+                                <p id="rf-empid-hint" class="hidden text-xs font-bold mt-1.5"></p>
+                            </div>
+                            <div>
                                 <label for="rf-name" class="rf-label" data-i18n="rfName">الاسم</label>
                                 <input id="rf-name" type="text" required maxlength="80" autocomplete="name" class="rf-input" placeholder="مثال: احمد علي" data-i18n-placeholder="rfPhName">
                             </div>
                             <div>
                                 <label for="rf-job" class="rf-label" data-i18n="rfJob">الوظيفة</label>
-                                <input id="rf-job" type="text" required maxlength="80" class="rf-input" placeholder="مثال: مدير عام مساعد" data-i18n-placeholder="rfPhJob">
-                            </div>
-                            <div>
-                                <label for="rf-empid" class="rf-label" data-i18n="rfEmpId">الرقم الوظيفي</label>
-                                <input id="rf-empid" type="text" required maxlength="20" dir="ltr" autocomplete="off" class="rf-input" placeholder="مثال: 12345" data-i18n-placeholder="rfPhEmpId">
+                                <input id="rf-job" type="text" required maxlength="80" class="rf-input" placeholder="مثال: مدير عام مساعد" data-i18n-placeholder="rfPhJob" oninput="delete this.dataset.auto">
                             </div>
                             <!-- Phone (observation only) -->
                             <div data-only="observation">
@@ -1248,9 +1249,9 @@ service cloud.firestore {
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { initializeFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, query, where, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
         Object.assign(window, { initializeApp, getAuth, signInAnonymously, signInWithCustomToken,
-                                initializeFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot });
+                                initializeFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, query, where, limit });
     </script>
 
     <!-- App scripts (classic scripts: order matters, they share one global scope) -->

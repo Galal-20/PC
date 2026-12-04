@@ -60,6 +60,8 @@ html[dir="ltr"] .tree-children {
 .dark .rf-input { background:#1e293b; color:#e2e8f0; border-color:#3b6fd4; }
 .dark .rf-input:focus { background:#0f172a; }
 textarea.rf-input { resize:vertical; min-height:5.5rem; }
+.rf-input[readonly] { background:#e2e8f0; cursor:not-allowed; }
+.dark .rf-input[readonly] { background:#0f172a; }
 select.rf-input { appearance:none; -webkit-appearance:none; cursor:pointer; }
 .rf-check-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr)); gap:.75rem 1rem; }
 .rf-check { display:flex; align-items:center; gap:.6rem; font-weight:700; font-size:.92rem; color:#0a2540; cursor:pointer; }

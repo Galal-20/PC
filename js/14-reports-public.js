@@ -134,6 +134,106 @@ async function prepareReportPhoto() {
     return null;   // كبيرة جداً
 }
 
+// ---------- الرقم الوظيفي → الاسم (كل رقم وظيفي يخص شخصاً واحداً) ----------
+// السجل: hse_employees/<رقم وظيفي مُطبَّع> = { employeeId, name, job, createdAt }
+// لو الرقم مش في السجل بندوّر في البلاغات القديمة (hse_reports) ونعمل منه سجل تلقائياً.
+const EMP_ID_RE = /^[A-Za-z0-9\-\/]{1,20}$/;
+const empCache = new Map();          // key -> {name, job} | null
+let empLookupToken = 0, empInputTimer = null;
+
+function empKey(id) { return encodeURIComponent(String(id || '').trim().toLowerCase()); }
+
+function waitForCloud(ms) {
+    return new Promise(resolve => {
+        const t0 = Date.now();
+        const tick = () => {
+            if (db && currentUser) return resolve(true);
+            if (Date.now() - t0 > ms) return resolve(false);
+            setTimeout(tick, 200);
+        };
+        tick();
+    });
+}
+
+async function lookupEmployee(rawId) {
+    const id = String(rawId || '').trim();
+    if (!EMP_ID_RE.test(id)) return null;
+    const key = empKey(id);
+    if (empCache.get(key)) return empCache.get(key);
+    if (!(await waitForCloud(6000))) return null;
+    try {
+        const snap = await getDoc(doc(db, ...CLOUD_BASE(), 'hse_employees', key));
+        if (snap.exists() && snap.data().name) {
+            const e = { name: snap.data().name, job: snap.data().job || '' };
+            empCache.set(key, e);
+            return e;
+        }
+        // بلاغات قديمة قبل وجود السجل
+        const qs = await getDocs(query(collection(db, ...CLOUD_BASE(), 'hse_reports'), where('employeeId', '==', id), limit(5)));
+        const olds = qs.docs.map(d => d.data()).filter(x => x.name)
+            .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+        if (olds.length) {
+            const e = { name: olds[0].name, job: olds[0].job || '' };
+            empCache.set(key, e);
+            try { await setDoc(doc(db, ...CLOUD_BASE(), 'hse_employees', key), { employeeId: id, name: e.name, job: e.job, createdAt: new Date().toISOString() }); } catch (_) {}
+            return e;
+        }
+    } catch (err) { console.warn('Employee lookup failed:', err); }
+    return null;
+}
+
+async function registerEmployee(r) {
+    const key = empKey(r.employeeId);
+    if (empCache.get(key) || !db || !currentUser) return;
+    const e = { name: r.name, job: r.job };
+    empCache.set(key, e);
+    try { await setDoc(doc(db, ...CLOUD_BASE(), 'hse_employees', key), { employeeId: r.employeeId, name: r.name, job: r.job, createdAt: new Date().toISOString() }); }
+    catch (err) { console.warn('Employee register failed:', err); }
+}
+
+function setEmpHint(text, ok) {
+    const h = document.getElementById('rf-empid-hint');
+    if (!h) return;
+    h.textContent = text || '';
+    h.className = 'text-xs font-bold mt-1.5 ' + (text ? '' : 'hidden ') + (ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500');
+}
+
+function unlockReportName() {
+    const n = document.getElementById('rf-name');
+    if (!n) return;
+    if (n.dataset.auto === '1') n.value = '';
+    n.readOnly = false;
+    delete n.dataset.auto;
+    const j = document.getElementById('rf-job');
+    if (j && j.dataset.auto === '1') { j.value = ''; delete j.dataset.auto; }
+    setEmpHint('');
+}
+
+window.onReportEmpIdInput = function(input, immediate) {
+    clearTimeout(empInputTimer);
+    const token = ++empLookupToken;
+    const id = input.value.trim();
+    if (!EMP_ID_RE.test(id)) { unlockReportName(); return; }
+    const run = async () => {
+        const name = document.getElementById('rf-name');
+        const cached = empCache.get(empKey(id));
+        if (!cached) setEmpHint(i18n[state.lang].rfEmpChecking, false);
+        const emp = await lookupEmployee(id);
+        if (token !== empLookupToken) return;              // المستخدم غيّر الرقم أثناء البحث
+        if (emp) {
+            name.value = emp.name;
+            name.readOnly = true;
+            name.dataset.auto = '1';
+            const job = document.getElementById('rf-job');
+            if (job && emp.job) { job.value = emp.job; job.dataset.auto = '1'; }   // الوظيفة تفضل قابلة للتعديل (ممكن تتغير)
+            setEmpHint(i18n[state.lang].rfEmpKnown, true);
+        } else {
+            unlockReportName();
+        }
+    };
+    if (immediate) run(); else empInputTimer = setTimeout(run, 450);
+};
+
 // ---------- جمع البيانات ----------
 function collectReport() {
     const f = document.getElementById('report-form');
@@ -294,7 +394,7 @@ window.submitReport = async function(e) {
         showToast(ar ? 'اختر الموقع أو اكتبه' : 'Please choose or type the location', 'error');
         return;
     }
-    if (!/^[A-Za-z0-9\-\/]{1,20}$/.test(r.employeeId)) {
+    if (!EMP_ID_RE.test(r.employeeId)) {
         showToast(ar ? 'اكتب الرقم الوظيفي بشكل صحيح (أرقام أو حروف إنجليزية)' : 'Please enter a valid employee ID', 'error');
         return;
     }
@@ -322,8 +422,13 @@ window.submitReport = async function(e) {
         r.photo = photo;
 
         if (!cloudReady()) return;   // رسالة الخطأ تظهر من cloudReady
+
+        // الرقم الوظيفي له اسم واحد: لو مسجّل قبل كده نستخدم الاسم المسجّل (حتى لو الملء التلقائي لسه ما خلصش)
+        const known = await lookupEmployee(r.employeeId);
+        if (known) r.name = known.name;
         const saved = await cloudSet('hse_reports', r.id, r);
         if (!saved) return;
+        if (!known) registerEmployee(r);
 
         const mail = await sendReportEmail(r);
         r.emailStatus = mail.status;
@@ -357,6 +462,12 @@ function showReportSuccess(r, mail) {
 
 window.resetReportForm = function(opts) {
     document.getElementById('report-form').reset();
+    empLookupToken++;
+    const nameEl = document.getElementById('rf-name');
+    if (nameEl) { nameEl.readOnly = false; delete nameEl.dataset.auto; }
+    const jobEl = document.getElementById('rf-job');
+    if (jobEl) delete jobEl.dataset.auto;
+    setEmpHint('');
     clearReportPhoto();
     const d = document.getElementById('rf-date');
     d.value = todayLocalISO();

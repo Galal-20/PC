@@ -136,7 +136,9 @@ const i18n = {
         tabReports: "البلاغات",
         tabStats: "الإحصائيات",
         rfEmpId: "الرقم الوظيفي",
-        rfPhEmpId: "مثال: 12345"
+        rfPhEmpId: "مثال: 12345",
+        rfEmpKnown: "✓ رقم وظيفي مسجّل — تم إدخال الاسم تلقائياً",
+        rfEmpChecking: "جاري التحقق من الرقم الوظيفي…"
     },
     en: {
         companyName: "Cairo Oil Refining Company",
@@ -270,6 +272,8 @@ const i18n = {
         tabReports: "Reports",
         tabStats: "Statistics",
         rfEmpId: "Employee ID",
-        rfPhEmpId: "e.g. 12345"
+        rfPhEmpId: "e.g. 12345",
+        rfEmpKnown: "✓ Known employee ID — name filled automatically",
+        rfEmpChecking: "Checking employee ID…"
     }
 };

@@ -49,8 +49,21 @@ window.onStatsPeriodChange = function() {
 };
 
 // ---------- compute ----------
+// الشخص يُعرَّف بالرقم الوظيفي (لو موجود) وإلا بالاسم؛ والاسم المعروض = اسم أقدم بلاغ لنفس الرقم (من كل البلاغات)
+const empIdKey = r => cleanSpaces(r.employeeId).toLowerCase();
+function canonicalNamesByEmpId() {
+    const first = new Map();
+    state.reports.forEach(r => {
+        const k = empIdKey(r);
+        if (!k || !cleanSpaces(r.name)) return;
+        const cur = first.get(k);
+        if (!cur || String(r.createdAt || '') < cur.at) first.set(k, { at: String(r.createdAt || ''), name: cleanSpaces(r.name) });
+    });
+    return first;
+}
 function computeStats(list) {
     const depts = new Map(), people = new Map(), months = new Map();
+    const canon = canonicalNamesByEmpId();
     list.forEach(r => {
         const date = String(r.date || r.createdAt || '').slice(0, 10);
         const isObs = r.type === 'observation';
@@ -63,9 +76,10 @@ function computeStats(list) {
         if (date > d.last) d.last = date;
         depts.set(dk, d);
 
-        const pk = normKey(r.name) || '—';
+        const ek = empIdKey(r);
+        const pk = ek ? 'id:' + ek : (normKey(r.name) || '—');
         const p = people.get(pk) || { key: pk, names: new Map(), total: 0, obs: 0, nm: 0, job: '', empId: '', jobDate: '' };
-        const pn = cleanSpaces(r.name) || '—';
+        const pn = (ek && canon.get(ek) && canon.get(ek).name) || cleanSpaces(r.name) || '—';
         p.names.set(pn, (p.names.get(pn) || 0) + 1);
         p.total++; isObs ? p.obs++ : p.nm++;
         if (date >= p.jobDate) { if (r.job) p.job = cleanSpaces(r.job); if (r.employeeId) p.empId = cleanSpaces(r.employeeId); p.jobDate = date; }
