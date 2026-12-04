@@ -50,7 +50,8 @@ window.onStatsPeriodChange = function() {
 
 // ---------- compute ----------
 // الشخص يُعرَّف بالرقم الوظيفي (لو موجود) وإلا بالاسم؛ والاسم المعروض = اسم أقدم بلاغ لنفس الرقم (من كل البلاغات)
-const empIdKey = r => cleanSpaces(r.employeeId).toLowerCase();
+const empIdKey = r => cleanSpaces(r.employeeId).replace(/[\u0660-\u0669]/g, d => d.charCodeAt(0) - 0x660).toLowerCase();
+const personKeyOf = r => { const ek = empIdKey(r); return ek ? 'id:' + ek : (normKey(r.name) || '—'); };
 function canonicalNamesByEmpId() {
     const first = new Map();
     state.reports.forEach(r => {
@@ -77,7 +78,7 @@ function computeStats(list) {
         depts.set(dk, d);
 
         const ek = empIdKey(r);
-        const pk = ek ? 'id:' + ek : (normKey(r.name) || '—');
+        const pk = personKeyOf(r);
         const p = people.get(pk) || { key: pk, names: new Map(), total: 0, obs: 0, nm: 0, job: '', empId: '', jobDate: '' };
         const pn = (ek && canon.get(ek) && canon.get(ek).name) || cleanSpaces(r.name) || '—';
         p.names.set(pn, (p.names.get(pn) || 0) + 1);
@@ -281,7 +282,7 @@ window.exportStatsExcel = function() {
     list.forEach(r => rawRows.push([
         { v: r.refNo || '', s: S.textC }, { v: TYPE_LABEL[r.type] || '', s: S.textC }, { v: String(r.date || '').slice(0, 10), s: S.textC },
         { v: deptName.get(normKey(r.location) || '—') || xlSafe(r.location), s: S.text },
-        { v: personName.get(normKey(r.name) || '—') || xlSafe(r.name), s: S.text },
+        { v: personName.get(personKeyOf(r)) || xlSafe(r.name), s: S.text },
         { v: r.job || '', s: S.text }, { v: r.employeeId || '', s: S.textC }, { v: r.phone || '', s: S.textC },
         { v: list2('classification', r.classification), s: S.text }, { v: list2('consequences', r.consequences), s: S.text },
         { v: r.description || '', s: S.text }, { v: r.immediateAction || '', s: S.text },
