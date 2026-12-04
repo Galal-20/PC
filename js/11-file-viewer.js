@@ -227,6 +227,22 @@ window.openFileViewer = async function(fileId) {
         }
     }
 
+    // 3c. PowerPoint (.pptx) Rendering — slides shown like PowerPoint (pptx-preview)
+    if (['pptx', 'ppsx'].includes(ext) && file.fileBlob) {
+        try {
+            await renderPptxInViewer(file, area);
+            return;
+        } catch (err) {
+            console.warn('PPTX render failed:', err);
+            area.innerHTML = `<div class="text-center p-6"><p class="text-sm font-bold text-red-600">تعذر عرض العرض التقديمي — يمكنك تحميله وفتحه في PowerPoint</p></div>`;
+            return;
+        }
+    }
+    if (['ppt', 'pps'].includes(ext)) {
+        area.innerHTML = `<div class="text-center p-6 max-w-sm"><i class="fa-solid fa-file-powerpoint text-4xl text-orange-500 mb-3"></i><p class="text-sm font-bold text-slate-700 dark:text-slate-200">صيغة PowerPoint القديمة (.ppt) لا يمكن عرضها داخل المتصفح</p><p class="text-xs text-slate-500 mt-1">حمّل الملف وافتحه في PowerPoint، أو احفظه بصيغة .pptx وارفعه من جديد للعرض هنا.</p></div>`;
+        return;
+    }
+
     // 4. Plain Text / CSV / Markdown or Sample Document Rendering
     if (file.content) {
         area.innerHTML = `
@@ -309,6 +325,41 @@ async function renderExcelInViewer(file, area) {
         tabs.appendChild(b);
     });
     show(0);
+}
+
+// ---------- عرض PowerPoint (pptx-preview يتحمّل عند أول فتح فقط) ----------
+const PPTX_URLS = [
+    'https://cdn.jsdelivr.net/npm/pptx-preview@1.0.5/dist/pptx-preview.umd.js',
+    'https://cdn.jsdelivr.net/npm/pptx-preview/dist/pptx-preview.umd.js',
+    'https://unpkg.com/pptx-preview/dist/pptx-preview.umd.js'
+];
+let pptxLibPromise = null;
+function loadPptxLib() {
+    if (window.pptxPreview) return Promise.resolve(window.pptxPreview);
+    if (!pptxLibPromise) pptxLibPromise = (async () => {
+        for (const url of PPTX_URLS) {
+            try {
+                await new Promise((res, rej) => {
+                    const s = document.createElement('script');
+                    s.src = url; s.onload = res; s.onerror = () => { s.remove(); rej(new Error('load failed')); };
+                    document.head.appendChild(s);
+                });
+                if (window.pptxPreview && window.pptxPreview.init) return window.pptxPreview;
+            } catch (_) { /* جرّب المصدر التالي */ }
+        }
+        pptxLibPromise = null;
+        throw new Error('pptx-preview unavailable');
+    })();
+    return pptxLibPromise;
+}
+
+async function renderPptxInViewer(file, area) {
+    const [lib, buf] = await Promise.all([loadPptxLib(), file.fileBlob.arrayBuffer()]);
+    area.innerHTML = `<div id="pptx-scroll" class="w-full h-full overflow-auto rounded-2xl bg-slate-200 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 p-3 sm:p-5" dir="ltr"><div id="pptx-host" class="pptx-host"></div></div>`;
+    const scroll = area.querySelector('#pptx-scroll'), host = area.querySelector('#pptx-host');
+    const width = Math.max(320, Math.min(1100, scroll.clientWidth - 40));
+    const viewer = lib.init(host, { width, height: Math.round(width * 9 / 16) });
+    await viewer.preview(buf);
 }
 
 window.closeViewerModal = () => closeModal('viewer-modal');

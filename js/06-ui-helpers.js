@@ -39,6 +39,9 @@ function getFileStyle(filename, mimeType = '') {
     if (['xls', 'xlsx', 'csv'].includes(ext)) {
         return { ext: 'EXCEL', icon: 'fa-file-excel', bg: 'bg-emerald-500/15', text: 'text-emerald-600 dark:text-emerald-400' };
     }
+    if (['ppt', 'pptx', 'pps', 'ppsx'].includes(ext) || mimeType.includes('presentation')) {
+        return { ext: 'POWERPOINT', icon: 'fa-file-powerpoint', bg: 'bg-orange-500/15', text: 'text-orange-600 dark:text-orange-400' };
+    }
     if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext) || mimeType.startsWith('image/')) {
         return { ext: 'IMG', icon: 'fa-file-image', bg: 'bg-purple-500/15', text: 'text-purple-600 dark:text-purple-400' };
     }
