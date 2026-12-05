@@ -14,7 +14,7 @@ function renderUploadPanel() {
         panel = document.createElement('div');
         panel.id = 'upload-progress-panel';
         panel.dir = 'rtl';
-        panel.className = 'fixed bottom-4 left-4 z-[9999] w-[min(92vw,22rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden';
+        panel.className = 'fixed bottom-24 left-4 z-[9999] w-[min(92vw,22rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden';
         document.body.appendChild(panel);
     }
     const busy = activeUploads();
@@ -77,15 +77,12 @@ window.retryUpload = function(id) {
     runUpload(job.file);
 };
 
-window.handleFileUpload = function(event) {
-    if (!state.isAdmin) return;
-    const uploadedFiles = Array.from(event.target.files || []);
-    if (!uploadedFiles.length) return;
-
-    uploadedFiles.forEach(file => {
+// يضيف ملفاً للأرشيف ويرفعه للسحابة مع شريط التقدّم. يرجّع Promise<{ok, id, reason}> بعد انتهاء الرفع
+function ingestFile(file, folderId) {
+    return new Promise(resolve => {
         if (file.size > 8 * 1024 * 1024) {
             showToast(`الملف ${file.name} أكبر من 8MB — الحد الأقصى المدعوم حالياً 8MB`, 'error');
-            return;
+            return resolve({ ok: false, reason: 'too_large' });
         }
         const sizeKB = Math.max(1, Math.round(file.size / 1024));
         const formattedSize = sizeKB > 1024 ? `${(sizeKB / 1024).toFixed(1)} MB` : `${sizeKB} KB`;
@@ -93,7 +90,7 @@ window.handleFileUpload = function(event) {
 
         const newFileObj = {
             id: 'doc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-            folderId: state.selectedFolderId || state.folders[0]?.id,
+            folderId: folderId || state.selectedFolderId || state.folders[0]?.id,
             name: file.name,
             type: file.type,
             size: formattedSize,
@@ -112,16 +109,28 @@ window.handleFileUpload = function(event) {
             const j = uploadJobs.get(newFileObj.id);
             if (j && e.lengthComputable) { j.pct = Math.round(e.loaded / e.total * 10); renderUploadPanel(); }
         };
-        fr.onload = () => { newFileObj.dataUrl = fr.result; runUpload(newFileObj); };
+        fr.onload = async () => {
+            newFileObj.dataUrl = fr.result;
+            const ok = await runUpload(newFileObj);
+            resolve({ ok, id: newFileObj.id, reason: ok ? '' : 'upload_failed' });
+        };
         fr.onerror = () => {
             const j = uploadJobs.get(newFileObj.id);
             if (j) j.status = 'error';
             renderUploadPanel();
             showToast('تعذر قراءة الملف ' + file.name, 'error');
+            resolve({ ok: false, reason: 'read_failed' });
         };
         fr.readAsDataURL(file);
     });
+}
+window.ingestFile = ingestFile;
 
+window.handleFileUpload = function(event) {
+    if (!state.isAdmin) return;
+    const uploadedFiles = Array.from(event.target.files || []);
+    if (!uploadedFiles.length) return;
+    uploadedFiles.forEach(file => ingestFile(file));
     event.target.value = '';
     renderUploadPanel();
     renderAdminWorkspace();

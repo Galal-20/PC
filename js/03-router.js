@@ -62,6 +62,7 @@ function checkInitialRoute() {
 window.addEventListener('hashchange', checkInitialRoute);
 
 function updateRouteViews() {
+    if (window.refreshChatFab) refreshChatFab();
     const publicView = document.getElementById('public-portal-view');
     const adminView = document.getElementById('admin-portal-view');
     const loginScreen = document.getElementById('admin-login-screen');
@@ -127,4 +128,5 @@ function renderAdminWorkspace() {
     renderAdminManagers();
     renderAdminReports();
     renderAdminStats();
+    if (window.renderChatbotSettingsForm) renderChatbotSettingsForm();
 }

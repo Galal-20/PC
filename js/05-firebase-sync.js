@@ -48,6 +48,8 @@ function loadLocalCache() {
         if (ne) state.news = JSON.parse(ne);
         const mg = localStorage.getItem('corc_hse_managers');
         if (mg) state.managers = JSON.parse(mg);
+        const cb = localStorage.getItem('corc_chatbot_cfg');
+        if (cb) state.chatCfg = JSON.parse(cb);
         const ec = localStorage.getItem('corc_emailjs_cfg');
         if (ec) state.emailCfg = { ...state.emailCfg, ...JSON.parse(ec) };
         if (!state.folders.find(f => f.id === state.selectedFolderId)) state.selectedFolderId = state.folders[0]?.id || null;
@@ -226,6 +228,15 @@ async function initFirebase(customConfig = null) {
                 state.emailCfg = { ...state.emailCfg, ...snap.data() };
                 try { localStorage.setItem('corc_emailjs_cfg', JSON.stringify(state.emailCfg)); } catch (_) {}
                 if (state.isAdmin) renderEmailSettingsForm();
+            }
+        }, onErr));
+
+        cloudUnsubs.push(onSnapshot(doc(db, ...CLOUD_BASE(), 'hse_settings', 'chatbot'), (snap) => {
+            if (snap.exists()) {
+                state.chatCfg = snap.data();
+                try { localStorage.setItem('corc_chatbot_cfg', JSON.stringify(state.chatCfg)); } catch (_) {}
+                if (window.refreshChatFab) refreshChatFab();
+                if (state.isAdmin && window.renderChatbotSettingsForm) renderChatbotSettingsForm();
             }
         }, onErr));
 

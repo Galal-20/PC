@@ -240,5 +240,5 @@ const XlsxLite = (function () {
         setTimeout(() => URL.revokeObjectURL(url), 4000);
     }
 
-    return { build, download, S, colName, quoteSheet };
+    return { build, download, S, colName, quoteSheet, zip };
 })();

@@ -379,6 +379,27 @@ async function sendReportEmail(r) {
     return { status: ok === mgrs.length ? 'sent' : (ok ? 'partial' : 'failed'), to, error: (results.find(x => !x.ok) || {}).error || '' };
 }
 
+// يحفظ البلاغ في السحابة ويرسل الإيميل — مشترك بين النموذج والشات بوت. يرجّع {mail} أو null لو فشل الحفظ
+async function persistReport(r) {
+    if (!cloudReady()) return null;   // رسالة الخطأ تظهر من cloudReady
+
+    // الرقم الوظيفي له اسم واحد: لو مسجّل قبل كده نستخدم الاسم المسجّل (حتى لو الملء التلقائي لسه ما خلصش)
+    const known = await lookupEmployee(r.employeeId);
+    if (known) r.name = known.name;
+    const saved = await cloudSet('hse_reports', r.id, r);
+    if (!saved) return null;
+    if (!known) registerEmployee(r);
+
+    const mail = await sendReportEmail(r);
+    r.emailStatus = mail.status;
+    r.emailedTo = mail.to;
+    r.emailError = mail.error || '';
+    if (mail.status === 'sent' || mail.status === 'partial') r.emailedAt = new Date().toISOString();
+    await cloudSet('hse_reports', r.id, { emailStatus: r.emailStatus, emailedTo: r.emailedTo, emailError: r.emailError, emailedAt: r.emailedAt || '' }, { merge: true });
+    return { mail };
+}
+window.persistReport = persistReport;
+
 // ---------- الإرسال ----------
 window.submitReport = async function(e) {
     e.preventDefault();
@@ -421,21 +442,9 @@ window.submitReport = async function(e) {
         }
         r.photo = photo;
 
-        if (!cloudReady()) return;   // رسالة الخطأ تظهر من cloudReady
-
-        // الرقم الوظيفي له اسم واحد: لو مسجّل قبل كده نستخدم الاسم المسجّل (حتى لو الملء التلقائي لسه ما خلصش)
-        const known = await lookupEmployee(r.employeeId);
-        if (known) r.name = known.name;
-        const saved = await cloudSet('hse_reports', r.id, r);
-        if (!saved) return;
-        if (!known) registerEmployee(r);
-
-        const mail = await sendReportEmail(r);
-        r.emailStatus = mail.status;
-        r.emailedTo = mail.to;
-        r.emailError = mail.error || '';
-        if (mail.status === 'sent' || mail.status === 'partial') r.emailedAt = new Date().toISOString();
-        await cloudSet('hse_reports', r.id, { emailStatus: r.emailStatus, emailedTo: r.emailedTo, emailError: r.emailError, emailedAt: r.emailedAt || '' }, { merge: true });
+        const res = await persistReport(r);
+        if (!res) return;
+        const mail = res.mail;
 
         showReportSuccess(r, mail);
     } catch (err) {
