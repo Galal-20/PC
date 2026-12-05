@@ -38,6 +38,7 @@ const CHAT_MAX_LOOP = 8;
 
 let chatOpen = false, chatBusy = false, chatUserMsgs = 0;
 let lastChatMode = null;
+let chatPhotoFile = null, chatPhotoUrl = '', chatPendingNote = '';
 let chatHistory = [];                         // رسائل بصيغة Anthropic Messages API
 
 const chatT = (ar, en) => state.lang === 'ar' ? ar : en;
@@ -83,13 +84,23 @@ function ensureChatUi() {
         </div>
         <div id="chat-msgs" class="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50 dark:bg-slate-950"></div>
         <div id="chat-chips" class="flex flex-wrap gap-1.5 px-3 pt-2 bg-white dark:bg-slate-900 shrink-0"></div>
+        <div id="chat-photo-strip" class="hidden items-center gap-2 px-3 pt-2 bg-white dark:bg-slate-900 shrink-0">
+            <img id="chat-photo-thumb" alt="" class="h-12 w-12 rounded-lg object-cover border border-slate-300 dark:border-slate-600">
+            <span id="chat-photo-label" class="flex-1 text-xs font-bold text-emerald-600 dark:text-emerald-400"></span>
+            <button type="button" id="chat-photo-remove" class="w-7 h-7 rounded-full bg-red-600 text-white text-xs" aria-label="Remove photo"><i class="fa-solid fa-xmark"></i></button>
+        </div>
         <form id="chat-form" class="flex items-end gap-2 p-3 bg-white dark:bg-slate-900 shrink-0">
+            <input type="file" id="chat-photo" accept="image/*" class="hidden">
+            <button type="button" id="chat-attach" class="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 text-corc-blue dark:text-sky-300 flex items-center justify-center shrink-0 hover:bg-corc-blue hover:text-white transition" aria-label="Attach photo"><i class="fa-solid fa-paperclip"></i></button>
             <textarea id="chat-input" rows="1" maxlength="2000" class="flex-1 resize-none max-h-28 px-3.5 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 outline-none focus:ring-2 focus:ring-corc-blue/40"></textarea>
             <button type="submit" id="chat-send" class="w-10 h-10 rounded-full bg-corc-blue text-white flex items-center justify-center shrink-0 disabled:opacity-50"><i class="fa-solid fa-paper-plane"></i></button>
         </form>`;
     document.body.appendChild(panel);
 
     panel.querySelector('#chat-close').onclick = toggleChat;
+    panel.querySelector('#chat-attach').onclick = () => { if (!chatBusy) panel.querySelector('#chat-photo').click(); };
+    panel.querySelector('#chat-photo').onchange = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) attachChatPhoto(f); };
+    panel.querySelector('#chat-photo-remove').onclick = () => clearChatPhoto(true);
     panel.querySelector('#chat-new').onclick = resetChat;
     const input = panel.querySelector('#chat-input');
     panel.querySelector('#chat-form').onsubmit = (e) => { e.preventDefault(); const t = input.value.trim(); if (t) { input.value = ''; input.style.height = ''; sendChatMessage(t); } };
@@ -171,6 +182,8 @@ function chatNotice(html, kind) {
 }
 
 function resetChat() {
+    clearChatPhoto(false);
+    chatPendingNote = '';
     chatHistory = [];
     chatUserMsgs = 0;
     chatBusy = false;
@@ -361,7 +374,7 @@ Fields. Required: type, employee_id, name, job, classification (≥1), location,
 - Future actions (observation only): ${opt('futureActions')}.
 - Optional questions: ask once, accept "no / لا يوجد / skip" and move on. For near miss never ask observation-only fields.
 - Date cannot be in the future. Description should be a clear sentence or two; if it is too vague ("في مشكلة") ask one precise follow-up.
-- A photo cannot be attached in chat — if the user wants one, tell them to use the report form on the page.
+- **Photo**: photos matter for reports. After the description (and before the optional questions), invite the user once to attach a photo with the paperclip button next to the message box (optional; accept a no-photo answer). When a message says a photo was attached, acknowledge it briefly; it is attached automatically on submit_report. You cannot see the photo, so never describe it. In the final summary state whether a photo is attached.
 - The user may correct anything at any time ("غيّر الموقع", "لا قصدي..."), or cancel/restart — handle it naturally.
 - When everything is collected, show a tidy summary (one line per field, using the Arabic labels for option codes) and ask for a clear confirmation. Only after an explicit yes call submit_report. If it returns errors, fix them with the user. After success give the reference number and one short closing line.
 
@@ -575,10 +588,17 @@ const chatTools = {
             futureDescription: isObs ? String(inp.future_description || '').trim().slice(0, 1500) : '',
             photo: '', emailStatus: 'pending', emailedTo: [], lang: state.lang, via: 'chatbot'
         };
+        if (chatPhotoFile) {
+            const photo = await prepareReportPhoto(chatPhotoFile);
+            if (photo === null) return { ok: false, errors: ['The attached photo is too large. Ask the user to remove it and attach a smaller one, or submit without a photo.'] };
+            r.photo = photo;
+        }
         const res = await persistReport(r);
         if (!res) return { ok: false, errors: ['Saving to the cloud failed. Tell the user to try again later or use the form.'] };
         chatNotice(`<i class="fa-solid fa-circle-check"></i> ${esc(chatT('تم تسجيل البلاغ — رقم البلاغ: ', 'Report registered — ref: '))}<span dir="ltr">${esc(r.refNo)}</span>`, 'ok');
-        return { ok: true, refNo: r.refNo, registered_name: r.name, email_status: res.mail.status };
+        const hadPhoto = !!r.photo;
+        clearChatPhoto(false);
+        return { ok: true, refNo: r.refNo, registered_name: r.name, email_status: res.mail.status, photo_attached: hadPhoto };
     },
 
     async create_document(inp) {
@@ -637,8 +657,39 @@ const TOOL_STATUS = {
     create_presentation: ['جاري إنشاء العرض ورفعه…', 'Creating and uploading the presentation…']
 };
 
+// ---------- صورة البلاغ (من الشات) ----------
+function showPhotoStrip() {
+    const strip = document.getElementById('chat-photo-strip');
+    strip.classList.toggle('hidden', !chatPhotoFile);
+    strip.classList.toggle('flex', !!chatPhotoFile);
+    if (chatPhotoFile) {
+        document.getElementById('chat-photo-thumb').src = chatPhotoUrl;
+        document.getElementById('chat-photo-label').textContent = chatT('الصورة جاهزة وستُرفق بالبلاغ', 'Photo ready — will be attached to the report');
+    }
+}
+function clearChatPhoto(userAction) {
+    if (chatPhotoUrl) { try { URL.revokeObjectURL(chatPhotoUrl); } catch (_) {} }
+    const had = !!chatPhotoFile;
+    chatPhotoFile = null; chatPhotoUrl = '';
+    if (document.getElementById('chat-photo-strip')) showPhotoStrip();
+    if (userAction && had) chatPendingNote = '[The user removed the attached photo; no photo will be attached now.]';
+}
+function attachChatPhoto(file) {
+    if (!file.type.startsWith('image/')) { showToast(chatT('اختر ملف صورة فقط', 'Please choose an image file'), 'error'); return; }
+    if (file.size > 25 * 1024 * 1024) { showToast(chatT('الصورة كبيرة جداً', 'The image is too large'), 'error'); return; }
+    if (!chatConfigured()) return;
+    clearChatPhoto(false);
+    chatPhotoFile = file; chatPhotoUrl = URL.createObjectURL(file);
+    showPhotoStrip();
+    sendChatMessage(chatT('📷 أرفقت صورة للبلاغ', '📷 I attached a photo for the report'), {
+        img: chatPhotoUrl,
+        modelText: '[The user attached 1 photo for the report. It is stored and will be attached automatically when you call submit_report. Acknowledge it in a few words and continue with the next missing question. You cannot see the photo, so do not describe it.]'
+    });
+}
+
 // ---------- حلقة المحادثة ----------
-async function sendChatMessage(text) {
+async function sendChatMessage(text, opts) {
+    opts = opts || {};
     if (chatBusy) return;
     if (!chatConfigured()) { chatNotice(chatT('الشات بوت غير مفعّل.', 'The chatbot is not enabled.'), 'err'); return; }
     if (chatUserMsgs >= CHAT_MAX_USER_MSGS) {
@@ -648,8 +699,10 @@ async function sendChatMessage(text) {
     chatUserMsgs++;
     chatBusy = true;
     document.getElementById('chat-send').disabled = true;
-    chatBubble('user', chatFmt(text));
-    chatHistory.push({ role: 'user', content: text });
+    chatBubble('user', (opts.img ? `<img src="${opts.img}" alt="" class="max-h-40 rounded-lg mb-1.5">` : '') + chatFmt(text));
+    let modelText = opts.modelText || text;
+    if (chatPendingNote) { modelText = chatPendingNote + ' ' + modelText; chatPendingNote = ''; }
+    chatHistory.push({ role: 'user', content: modelText });
     const typing = chatBubble('assistant', '<span class="opacity-60">…</span>');
     const typingRow = typing.parentElement;
 

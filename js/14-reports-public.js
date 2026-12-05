@@ -125,10 +125,10 @@ window.clearReportPhoto = function() {
     document.getElementById('rf-photo-img').removeAttribute('src');
 };
 
-async function prepareReportPhoto() {
-    if (!reportPhotoFile) return '';
+async function prepareReportPhoto(file = reportPhotoFile) {
+    if (!file) return '';
     for (const [dim, q] of [[1100, 0.72], [800, 0.55], [600, 0.45]]) {
-        const data = await compressImageFile(reportPhotoFile, dim, q, false);
+        const data = await compressImageFile(file, dim, q, false);
         if (data.length < 600000) return data;
     }
     return null;   // كبيرة جداً
