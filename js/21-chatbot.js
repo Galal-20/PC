@@ -11,9 +11,9 @@ state.chatCfg = state.chatCfg || {};          // { provider, keys:{<provider>:ke
 // المزوّدون المدعومون. anthropic وgemini لهم صيغة خاصة، والباقي بصيغة OpenAI (chat/completions)
 const CHAT_PROVIDERS = {
     anthropic:  { label: 'Anthropic (Claude)', model: 'claude-sonnet-5-5', key: 'sk-ant-...', help: 'console.anthropic.com ← API Keys (يحتاج رصيد)' },
-    gemini:     { label: 'Google Gemini', model: 'gemini-2.5-flash', key: 'AIza...', help: 'aistudio.google.com ← Get API key (يوجد مستوى مجاني بحدود)' },
-    openrouter: { label: 'OpenRouter', model: '', key: 'sk-or-...', url: 'https://openrouter.ai/api/v1/chat/completions', help: 'openrouter.ai ← Keys. اكتب اسم موديل من قائمتهم (بعضها مجاني وينتهي بـ :free)، ويجب أن يدعم الأدوات (tools)' },
-    groq:       { label: 'Groq', model: 'llama-3.3-70b-versatile', key: 'gsk_...', url: 'https://api.groq.com/openai/v1/chat/completions', help: 'console.groq.com ← API Keys (يوجد مستوى مجاني بحدود)' },
+    gemini:     { label: 'Google Gemini', model: 'gemini-2.5-flash', key: 'AIza...', help: 'aistudio.google.com ← Get API key. مجاني بدون بطاقة لكن بحدود صغيرة في الدقيقة واليوم، وبعض الموديلات (مثل Pro) بلا حصة مجانية. جرّب gemini-2.5-flash أو gemini-2.5-flash-lite' },
+    openrouter: { label: 'OpenRouter', model: '', key: 'sk-or-...', url: 'https://openrouter.ai/api/v1/chat/completions', help: 'openrouter.ai ← Keys. اكتب اسم موديل من قائمتهم (المجاني ينتهي بـ :free وحدّه حوالي 50 طلب/يوم)، ويجب أن يدعم الأدوات (tools)' },
+    groq:       { label: 'Groq', model: 'openai/gpt-oss-120b', key: 'gsk_...', url: 'https://api.groq.com/openai/v1/chat/completions', help: 'console.groq.com ← API Keys. مجاني بدون بطاقة (حوالي 1000 طلب/يوم حسب الموديل — الحدود تتغير). الأنسب كبداية' },
     openai:     { label: 'OpenAI', model: 'gpt-4o-mini', key: 'sk-...', url: 'https://api.openai.com/v1/chat/completions', help: 'platform.openai.com ← API keys (يحتاج رصيد)' }
 };
 
@@ -288,6 +288,17 @@ async function callGemini(system, tools, history, key, model) {
 }
 
 async function callModel(system, tools, history, override) {
+    try { return await callModelOnce(system, tools, history, override); }
+    catch (err) {
+        // حد الطلبات في الدقيقة: نحاول مرة واحدة بعد ثوانٍ (لا نعيد المحاولة لو الحصة اليومية/صفرية)
+        if (err && err.status === 429 && !/per.?day|daily|limit:\s*0/i.test(String(err.message))) {
+            await new Promise(r => setTimeout(r, 8000));
+            return callModelOnce(system, tools, history, override);
+        }
+        throw err;
+    }
+}
+async function callModelOnce(system, tools, history, override) {
     const cfg = chatCfg();
     const prov = (override && override.provider) || cfg.provider;
     const key = (override && override.key) || cfg.keys[prov];
@@ -300,11 +311,17 @@ async function callModel(system, tools, history, override) {
 
 function explainChatError(err) {
     const s = err && err.status, m = String(err && err.message || '');
-    if (s === 401 || s === 403 || /api key not valid|invalid api key|incorrect api key/i.test(m)) return chatT('مفتاح الـ API غير صحيح أو غير مسموح — راجع إعدادات الشات بوت.', 'The API key is invalid or not permitted — check the chatbot settings.');
-    if (s === 404 || /model.*(not found|does not exist|not supported)/i.test(m)) return chatT('اسم الموديل غير صحيح أو لا يدعم الأدوات — راجع إعدادات الشات بوت.', 'Unknown model, or it does not support tools — check the chatbot settings.');
-    if (s === 429 || /quota|rate/i.test(m)) return chatT('تم تجاوز حد الاستخدام أو الحصة — حاول بعد قليل أو بدّل المزوّد.', 'Usage limit reached — try again shortly or switch provider.');
-    if (s >= 500) return chatT('خدمة الذكاء الاصطناعي غير متاحة مؤقتاً — حاول مرة أخرى أو بدّل المزوّد.', 'The AI service is temporarily unavailable — try again or switch provider.');
-    if (!s) return chatT('تعذر الاتصال بخدمة الذكاء الاصطناعي (تحقق من الإنترنت).', 'Could not reach the AI service (check your connection).');
+    const raw = m ? ` [${s || ''} ${m.slice(0, 220)}]` : (s ? ` [${s}]` : '');   // نعرض رد المزوّد الأصلي دائماً عشان التشخيص
+    if (s === 401 || s === 403 || /api key not valid|invalid api key|incorrect api key/i.test(m)) return chatT('مفتاح الـ API غير صحيح أو غير مسموح — راجع إعدادات الشات بوت.', 'The API key is invalid or not permitted — check the chatbot settings.') + raw;
+    if (s === 404 || /model.*(not found|does not exist)/i.test(m)) return chatT('اسم الموديل غير صحيح أو غير متاح لحسابك — راجع إعدادات الشات بوت.', 'Unknown or unavailable model — check the chatbot settings.') + raw;
+    if (s === 429) {
+        const daily = /per.?day|daily|PerDay/i.test(m), zero = /limit:\s*0/.test(m);
+        return (zero ? chatT('هذا الموديل ليس له حصة مجانية على حسابك — جرّب موديلاً آخر أو مزوّداً آخر.', 'This model has no free quota on your account — try another model or provider.')
+            : daily ? chatT('انتهت الحصة اليومية لهذا الموديل — جرّب غداً أو بدّل الموديل/المزوّد.', 'Daily quota used up — try tomorrow or switch model/provider.')
+            : chatT('تم تجاوز حد الطلبات في الدقيقة أو الحصة — انتظر قليلاً أو بدّل الموديل/المزوّد.', 'Rate limit hit — wait a moment or switch model/provider.')) + raw;
+    }
+    if (s >= 500) return chatT('خدمة الذكاء الاصطناعي غير متاحة مؤقتاً — حاول مرة أخرى أو بدّل المزوّد.', 'The AI service is temporarily unavailable — try again or switch provider.') + raw;
+    if (!s) return chatT('تعذر الاتصال بخدمة الذكاء الاصطناعي (تحقق من الإنترنت).', 'Could not reach the AI service (check your connection).') + raw;
     return chatT('حدث خطأ: ', 'Error: ') + (m || s);
 }
 
